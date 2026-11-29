@@ -988,10 +988,10 @@ ENDSELECT
 
 
 @妊娠不可素質変化_複数人()
+#DIM 選択キャラ, キャラクタ数上限
 #DIM 対象キャラ
 #DIM CONST COST_TO_妊娠可能 = 300
 #DIM 必要COST
-#DIM 必要COST_計算値
 
 DRAWLINE
 PRINTL ZPを消費して妊娠不可素質を削除することができます。
@@ -1002,23 +1002,25 @@ PRINTBUTTONLC "[1]いいえ", 1
 BINPUT
 IF RESULT == 0
 	必要COST = 0
+	; 解除口上でもキャラ選択を使えるよう、今回の対象を保存する。
+	ARRAYCOPY "汎用キャラ配列", "選択キャラ"
 	FOR LOCAL, 0, キャラクタ数上限
-		SIF 汎用キャラ配列:LOCAL < 0
+		対象キャラ = 選択キャラ:LOCAL
+		SIF 対象キャラ < 0
 			BREAK
-		SIF TALENT:(汎用キャラ配列:LOCAL):妊娠不可 == 0
+		SIF TALENT:対象キャラ:妊娠不可 == 0
 			CONTINUE
-		SIF GETBIT(TALENT:(汎用キャラ配列:LOCAL):性別, 0) == 0
+		SIF GETBIT(TALENT:対象キャラ:性別, 0) == 0
 			CONTINUE
-		必要COST_計算値 = COST_TO_妊娠可能
-		IF 必要COST + 必要COST_計算値 > FLAG:ZP所持量
+		IF FLAG:ZP所持量 < COST_TO_妊娠可能
 			PRINTL 必要ZPが不足したので処理を停止しました。
 			BREAK
 		ENDIF
-		必要COST += 必要COST_計算値
-		PRINTFORML %GET_NAME(汎用キャラ配列:LOCAL, 1, 50), 50, LEFT%: %GET_TALENTNAME(238, TALENT:(汎用キャラ配列:LOCAL):妊娠不可, , 汎用キャラ配列:LOCAL), 12, LEFT% > なし
-		TALENT:(汎用キャラ配列:LOCAL):妊娠不可 = 0
+		FLAG:ZP所持量 -= COST_TO_妊娠可能
+		必要COST += COST_TO_妊娠可能
+		PRINTFORML %GET_NAME(対象キャラ, 1, 50), 50, LEFT%: %GET_TALENTNAME(238, TALENT:対象キャラ:妊娠不可, , 対象キャラ), 12, LEFT% > なし
+		CALL 妊娠不可解除(対象キャラ)
 	NEXT
-	FLAG:ZP所持量 -= 必要COST
 	
 	IF 必要COST <= 0
 		PRINTW 変更条件を満たすキャラが存在しません。
