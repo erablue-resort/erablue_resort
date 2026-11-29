@@ -9,13 +9,8 @@
 #DIM 異種フラグ
 #DIM 異種時カウント
 
-IF GETBIT(CFLAG:ARG:妊娠個別設定フラグ, 0)
-	SIF GETBIT(CFLAG:ARG:妊娠個別設定フラグ, 1)
-		RETURN 0
-ELSE
-	SIF OPTION変数:妊娠切り替え
-		RETURN 0
-ENDIF
+SIF !妊娠設定_妊娠許可(ARG)
+	RETURN 0
 
 ;種親の確定
 ;条件を満たさない種も妊娠対象選びには参加する(完全な異種でも受精はするらしいので)
@@ -54,17 +49,8 @@ NEXT
 SIF 種親精液量 <= 0
 	RETURN 0
 
-IF GETBIT(CFLAG:ARG:妊娠個別設定フラグ, 0)
-	IF GETBIT(CFLAG:ARG:妊娠個別設定フラグ, 2)
-		SIF ARG != MASTER && 種親 != MASTER
-			RETURN 0
-	ENDIF
-ELSE
-	IF OPTION変数:他人妊娠
-		SIF ARG != MASTER && 種親 != MASTER
-			RETURN 0
-	ENDIF
-ENDIF
+SIF !妊娠設定_種親許可(ARG, 種親)
+	RETURN 0
 
 異種フラグ = 0
 異種時カウント = 0
@@ -208,7 +194,7 @@ ENDIF
 ;妊娠した
 IF LOCAL:0 <= 妊娠確率 && !TALENT:ARG:妊娠
 	CSTR:ARG:妊娠報告_記録文字列 += "_受精アニメ_"
-	CFLAG:ARG:子の父親 = 種親
+	CALL 妊娠成立処理(ARG, 種親, LOCALS)
 	SIF TCVAR:ARG:膣内精液量 >= 450
 		CSTR:ARG:妊娠報告_記録文字列 += "精液をたっぷりと注がれた"
 	CSTR:ARG:妊娠報告_記録文字列 += @"%CALLNAME:ARG%の\@RISKY_DAY(ARG)?危険日の#\@\@TALENT:ARG:種族 == 種族_ハーヴィン || TALENT:ARG:体格 == -2?小さな#\@子宮が、痺れるように甘く疼く…<br>"
@@ -225,53 +211,22 @@ IF LOCAL:0 <= 妊娠確率 && !TALENT:ARG:妊娠
 		ELSE
 			CSTR:ARG:妊娠報告_記録文字列 += @"%CALLNAME:ARG%の卵子は結合を迫る%CALLNAME:MASTER%の精子たちの勢いに流され、\@ 異種妊娠(ARG) ? 異種間 # \@受精を許してしまった…<br>"
 		ENDIF
-		CFLAG:ARG:MASTERの子供妊娠回数 ++
 	ENDIF
 	CSTR:ARG:妊娠報告_記録文字列 += "_受精アニメ_"
 	CSTR:ARG:妊娠報告_記録文字列 += @"<font color='#%カラーパレット_HTML("ピンク")%'>%CALLNAME:ARG%は"
 	IF 種親 >= 0
 		CSTR:ARG:妊娠報告_記録文字列 += @"%CALLNAME:種親%の子供を"
-		LOCALS = 
 		IF 種親 == MASTER
 			;あなたが父親
 			SIF CFLAG:ARG:MASTERの子供妊娠回数 > 1
 				CSTR:ARG:妊娠報告_記録文字列 += "また"
 		ENDIF
-		CALL 関係性テキスト取得(ARG, 種親)
-		CALL 履歴データベース登録(CFLAG:種親:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%RESULTS:0%%CALLNAME:ARG%に子供を孕ませた</font><img src='えっちハート'>","うふふ実績")
-		CALL 履歴データベース登録(CFLAG:ARG:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%RESULTS:1%%CALLNAME:種親%との子供を妊娠した</font><img src='えっちハート'>","うふふ実績")
 	ELSE
 		CSTR:ARG:妊娠報告_記録文字列 += @"%LOCALS%の子供を"
-		CALL 履歴データベース登録(CFLAG:ARG:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%LOCALS%の子供を妊娠した</font><img src='えっちハート'>","うふふ実績")
 	ENDIF
 	CSTR:ARG:妊娠報告_記録文字列 += "妊娠したようです</font><br>"
 	CSTR:ARG:妊娠報告_記録文字列 += "<br>"
-	TALENT:ARG:妊娠 = 1
-	EXP:ARG:妊娠経験 ++
-	SIF 種親 >= 0
-		EXP:種親:孕ませ経験 ++
-	CFLAG:ARG:産後経過日 = 0
-	;今回受胎人数の決定
-	CFLAG:ARG:今回受胎人数 = 1
-	SELECTCASE TALENT:ARG:受胎体質
-		CASE 1
-			;双子胎
-			SIF RAND:2
-				CFLAG:ARG:今回受胎人数 = 2
-			SIF RAND:16 == 0
-				CFLAG:ARG:今回受胎人数 = 3
-		CASE 2
-			;多産
-			CFLAG:ARG:今回受胎人数 = 5 - SQRT(RAND:16)
-		CASE 3
-			;畜生胎
-			CFLAG:ARG:今回受胎人数 = 12 - SQRT(RAND:49)
-		CASEELSE
-			SIF RAND:80 == 0
-				CFLAG:ARG:今回受胎人数 = 2
-			SIF RAND:6400 == 0
-				CFLAG:ARG:今回受胎人数 = 3
-	ENDSELECT
+
 	TCVAR:ARG:膣内精液量 = 0
 	RETURN 1
 ELSE
@@ -279,6 +234,79 @@ ELSE
 	TCVAR:ARG:膣内精液量 = 0
 	RETURN -1
 ENDIF
+
+@妊娠不可解除(対象キャラ)
+#DIM 対象キャラ
+SIF !TALENT:対象キャラ:妊娠不可
+	RETURN 0
+; 素質がある状態から解除したときに一度だけ、解除後の対象をキャラ口上へ渡す。
+TALENT:対象キャラ:妊娠不可 = 0
+TRYCALLFORM 妊娠不可解除時_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
+
+; 個別設定フラグはビット0で個別設定を有効化。ビット1は妊娠禁止、ビット2はあなた以外との妊娠禁止。
+@妊娠設定_妊娠許可(母親)
+#FUNCTION
+#DIM 母親
+SIF GETBIT(CFLAG:母親:妊娠個別設定フラグ, 0)
+	RETURNF !GETBIT(CFLAG:母親:妊娠個別設定フラグ, 1)
+RETURNF !OPTION変数:妊娠切り替え
+
+@妊娠設定_種親許可(母親, 種親)
+#FUNCTION
+#DIM 母親
+#DIM 種親
+SIF 母親 == MASTER || 種親 == MASTER
+	RETURNF 1
+SIF GETBIT(CFLAG:母親:妊娠個別設定フラグ, 0)
+	RETURNF !GETBIT(CFLAG:母親:妊娠個別設定フラグ, 2)
+RETURNF !OPTION変数:他人妊娠
+
+; 設定や成立条件は呼び出し元で判定し、ここでは成立した妊娠を記録する。
+@妊娠成立処理(母親, 種親, 種親名 = "")
+#DIM 母親
+#DIM 種親
+#DIMS 種親名
+SIF TALENT:母親:妊娠
+	RETURN 0
+CFLAG:母親:子の父親 = 種親
+SIF 種親 == MASTER
+	CFLAG:母親:MASTERの子供妊娠回数 ++
+IF 種親 >= 0
+	CALL 関係性テキスト取得(母親, 種親)
+	CALL 履歴データベース登録(CFLAG:種親:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%RESULTS:0%%CALLNAME:母親%に子供を孕ませた</font><img src='えっちハート'>","うふふ実績")
+	CALL 履歴データベース登録(CFLAG:母親:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%RESULTS:1%%CALLNAME:種親%との子供を妊娠した</font><img src='えっちハート'>","うふふ実績")
+ELSE
+	SIF 種親名 == ""
+		種親名 '= 種親表示名(種親)
+	CALL 履歴データベース登録(CFLAG:母親:人物番号, @"<font color='#%カラーパレット_HTML("薄ピンク")%'>%種親名%の子供を妊娠した</font><img src='えっちハート'>","うふふ実績")
+ENDIF
+TALENT:母親:妊娠 = 1
+EXP:母親:妊娠経験 ++
+SIF 種親 >= 0
+	EXP:種親:孕ませ経験 ++
+CFLAG:母親:産後経過日 = 0
+;今回受胎人数の決定
+CFLAG:母親:今回受胎人数 = 1
+SELECTCASE TALENT:母親:受胎体質
+	CASE 1
+		;双子胎
+		SIF RAND:2
+			CFLAG:母親:今回受胎人数 = 2
+		SIF RAND:16 == 0
+			CFLAG:母親:今回受胎人数 = 3
+	CASE 2
+		;多産
+		CFLAG:母親:今回受胎人数 = 5 - SQRT(RAND:16)
+	CASE 3
+		;畜生胎
+		CFLAG:母親:今回受胎人数 = 12 - SQRT(RAND:49)
+	CASEELSE
+		SIF RAND:80 == 0
+			CFLAG:母親:今回受胎人数 = 2
+		SIF RAND:6400 == 0
+			CFLAG:母親:今回受胎人数 = 3
+ENDSELECT
+RETURN 1
 
 @関係性テキスト取得(母親, 種親)
 ;<実行結果>
