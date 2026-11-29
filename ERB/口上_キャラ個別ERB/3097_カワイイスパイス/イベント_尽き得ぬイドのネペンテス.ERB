@@ -1,0 +1,119 @@
+﻿@ネペンテス_伴侶判定(キャラ番号)
+#FUNCTION
+#DIM キャラ番号
+SIF キャラ番号 < 0
+	RETURNF 0
+; あなたとの結婚イベントでは、恋慕か疑似恋慕のどちらかが2になる。
+RETURNF TALENT:キャラ番号:恋慕 == 2 || TALENT:キャラ番号:疑似恋慕 == 2
+
+@ネペンテス_スパイス出産済み()
+#FUNCTION
+#DIM スパイス番号
+スパイス番号 = GETCHARA(3097)
+SIF スパイス番号 < 0
+	RETURNF 0
+RETURNF EXP:スパイス番号:出産経験 >= 1
+
+@ネペンテス_挑戦条件()
+#FUNCTION
+RETURNF ネペンテス_伴侶判定(GETCHARA(3097)) && ネペンテス_伴侶判定(GETCHARA(3098)) && ネペンテス_スパイス出産済み()
+
+@イベント発生条件_サブイベント_尽き得ぬイドのネペンテス
+RETURN ネペンテス_挑戦条件()
+
+@イベント消滅条件_サブイベント_尽き得ぬイドのネペンテス
+RETURN !ネペンテス_挑戦条件()
+
+@イベント関数_サブイベント_尽き得ぬイドのネペンテス(イベント行id)
+#DIM イベント行id
+#DIM 戦闘結果
+#DIMS 元の戦闘BGMキー
+DRAWLINE
+PRINTL ［尽き得ぬイドのネペンテス］
+DRAWLINE
+; 本文：試練の導入（再視聴時も表示）。
+PRINTL 　「ねえ」
+PRINTL
+PRINTL 　朝の支度を終えたカワイイスパイスは、おもむろに切り出した。
+PRINTL
+PRINTL 　「私、いま幸せだよ。……うん、それは知ってるって顔」
+PRINTL
+PRINTW 　彼女は笑った。隣でピュリファイアも、ほんの少し笑った。
+PRINTL
+PRINTL 　「でもね、私が幸せになれなかった歴史が、ひとつあるんだ。そこにも私がいて、私のままで、今日まで生きてきたの」
+PRINTL
+PRINTL 　「その子がね、もうじきこっちに来る」
+PRINTL
+PRINTL 　どうしてわかる、とあなたが訊くと、彼女は自分の胸に手を当てた。
+PRINTL
+PRINTW 　「わかるよ。私のことだもん」
+PRINTL
+PRINTL 　笑みの裏に、少しの不安。
+PRINTL
+PRINTL 　「それで、先に正直に言っとくね。……そいつ、めちゃくちゃ強い」
+PRINTL
+PRINTW 　いつもなら、そこで彼女が何かひとつ言い足して、あなたを笑わせてくれる。今日はしばらく待っても、そのひと言はなかった。
+PRINTL
+PRINTL 　「あの子にも、もういいよって言ってあげたい。ここまで来たんだから、もういいよって。私ひとりじゃ、とてもそこまで届かないから」
+PRINTL
+PRINTW 　「……手伝って。終わらせてあげるのを」
+PRINTL
+PRINTL 　◆◆
+IF !FLAG:クリア済み視聴フラグ
+	SIF !ネペンテス_挑戦条件()
+		RETURN 0
+	IF MAX(BATTLE_STATE:0:キャラ登録番号, BATTLE_STATE:1:キャラ登録番号, BATTLE_STATE:2:キャラ登録番号, BATTLE_STATE:3:キャラ登録番号) < 1
+		PRINTW 探索メンバーを編成してから、もう一度ここに来よう。
+		RETURN 0
+	ENDIF
+	PRINTL 推奨レベル：50
+	PRINTL 今の探索編成で、最後の試練に挑みますか？
+	PRINTBUTTONLC "[0] 挑む", 0
+	PRINTBUTTONLC "[1] 準備に戻る", 1
+	PRINTL
+	BINPUT
+	SIF RESULT != 0
+		RETURN 0
+
+	元の戦闘BGMキー '= 戦闘時_特殊BGMキー
+	戦闘時_特殊BGMキー = 戦闘BGM_EX_尽き得ぬイドのネペンテス
+	CALL ベントリコーサ戦()
+	戦闘結果 = RESULT
+	戦闘時_特殊BGMキー '= 元の戦闘BGMキー
+	CALL ダンジョン終了時処理()
+	SELECTCASE 戦闘結果
+		CASE 1
+			; 本文：敗北時。
+			PRINTW 敗北した。準備を整えて再挑戦できる。
+			RETURN 0
+		CASE -1
+			; 本文：逃走時。
+			PRINTW 撤退した。準備を整えて再挑戦できる。
+			RETURN 0
+		CASE 0
+			CALL イベント完了フラグ汎用処理("尽き得ぬイドのネペンテス")
+		CASEELSE
+			RETURN 0
+	ENDSELECT
+ENDIF
+; 本文：勝利後（再視聴時も表示）。
+PRINTL 　ベントリコーサは膝をついた。あなたが身構えたまま見ていても、もう立ち上がろうとはしなかった。つい先ほどまであなたたちと打ち合っていた少年も、ゆっくりと拳を開いた。
+PRINTL
+PRINTW 　少年は彼女の前に立ち、ぼろぼろになった身体を抱きしめた。
+PRINTL
+PRINTL 　「……いおど」
+PRINTL
+PRINTW 　あなたのところまで、かすかにその声が届いた。彼女の指が少年の背に回り、そっと服をつかんだ。
+PRINTL
+PRINTL 　頬を伝う涙をぬぐいもせず、ベントリコーサは少年の肩に顔を寄せた。その口元に、ようやく笑みが浮かんだ。
+PRINTL
+PRINTW 　服をつかんでいた指が、先から静かにほどけていった。少年は腕を緩めずにいた。最後にその肩から彼女の頬が消えて、小さな涙の跡だけが残った。
+PRINTL
+PRINTL 　少年は顔を上げ、あなたをひと目見た。
+PRINTL
+PRINTW 　「師匠をよろしくね」
+PRINTL
+PRINTL 　◆◆
+SIF !FLAG:クリア済み視聴フラグ && !FLAG:エンディング後フラグ && リゾートランク >= 2
+	PRINTW 起床前メニューから、二人とのエンディングを選べる。
+RETURN 0
