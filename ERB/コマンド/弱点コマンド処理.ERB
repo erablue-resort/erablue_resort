@@ -5,11 +5,19 @@
 
 IF MATCH(弱点コマンド枠:対象キャラ:0, 弱点キー)
 	RETURNF 1
-ELSE
-	IF MATCH(追加弱点コマンド枠:対象キャラ:0, 弱点キー)
-		RETURNF 1
-	ELSE
-		RETURNF 0
+ELSEIF MATCH(追加弱点コマンド枠:対象キャラ:0, 弱点キー)
+	RETURNF 1
+ELSEIF STRFIND(弱点キー, "SITUATION_") >= 0
+	;シチュ弱点の時は嗜好ABLもチェック
+	IF 弱点キー == "SITUATION_むりやりうふふモード"
+		SIF ABL:対象キャラ:むりやり嗜好 >= 10
+			RETURNF 1
+	ELSEIF 弱点キー == "SITUATION_マッサージモード"
+		SIF ABL:対象キャラ:マッサージ嗜好 >= 10
+			RETURNF 1
+	ELSEIF MATCH(ABLNAME, REPLACE(弱点キー, "SITUATION_", ""))
+		SIF ABL:対象キャラ:(REPLACE(弱点キー, "SITUATION_", "")) >= 10
+			RETURNF 1
 	ENDIF
 ENDIF
 
@@ -136,3 +144,67 @@ IF 残り数
 ELSE
 	RETURNF 1
 ENDIF
+
+
+@弱点シチュ処理(対象キャラ)
+#DIM 対象キャラ
+;露出：見せる/見られる系コマンドを受けた側
+IF RCVAR:対象キャラ:露出コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_露出嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_露出嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;苦痛：痛み系コマンドを受けた側（マゾ嗜好）
+IF RCVAR:対象キャラ:苦痛コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_マゾ嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_マゾ嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;嗜虐：嗜虐コマンドフラグは行う側に立つ（サド嗜好は行為者が反応する）
+IF RCVAR:対象キャラ:嗜虐コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_サド嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_サド嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;奉仕：奉仕系コマンドをしている側
+IF RCVAR:対象キャラ:奉仕コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_奉仕嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_奉仕嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;道具：道具系コマンドを受けた側（玩具嗜好）
+IF RCVAR:対象キャラ:道具コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_玩具嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_玩具嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;自慰：自慰コマンドをしている側
+IF RCVAR:対象キャラ:自慰コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_自慰嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_自慰嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;精液：このコマンド中に射精を受けた側
+IF RCVAR:対象キャラ:精液コマンドフラグ && 弱点チェック(対象キャラ, @"SITUATION_精液嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_精液嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;睡姦：睡眠状態の相手
+IF CFLAG:対象キャラ:睡眠 && 弱点チェック(対象キャラ, @"SITUATION_睡姦嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_睡姦嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;乱交：対象2人以上のうふふ、またはキャラ同士うふふ
+IF GET_うふふTARGETNUM() >= 2 && 弱点チェック(対象キャラ, @"SITUATION_乱交嗜好")
+	CALL 弱点の欠片取得処理(@"SITUATION_乱交嗜好")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+IF SAVESTR:ゲームフェイズ管理 == "通常モード" && CSTR:対象キャラ:うふふシチュ記録 != "" && 弱点チェック(対象キャラ, @"SITUATION_%CSTR:対象キャラ:うふふシチュ記録%")
+	CALL 弱点の欠片取得処理(@"SITUATION_%CSTR:対象キャラ:うふふシチュ記録%")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;むりやり：むりやりうふふモード中
+IF SAVESTR:ゲームフェイズ管理 == "むりやりうふふモード" && 弱点チェック(対象キャラ, @"SITUATION_むりやりうふふモード")
+	CALL 弱点の欠片取得処理(@"SITUATION_むりやりうふふモード")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+;マッサージ：マッサージモード中
+IF SAVESTR:ゲームフェイズ管理 == "マッサージモード" && 弱点チェック(対象キャラ, @"SITUATION_マッサージモード")
+	CALL 弱点の欠片取得処理(@"SITUATION_マッサージモード")
+	TCVAR:対象キャラ:弱点シチュフラグ = 1
+ENDIF
+
