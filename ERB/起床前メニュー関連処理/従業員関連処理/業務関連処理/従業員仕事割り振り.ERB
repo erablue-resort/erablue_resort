@@ -212,13 +212,11 @@ BINPUT
 LOCAL = RESULT
 SELECTCASE LOCAL
 	CASE IS >= 100000
-		現在仕事:変更キャラ:0 = LOCAL
-		現在仕事:変更キャラ:1 = 0
+		CALL 仕事変更確認(変更キャラ, LOCAL)
 	CASE IS >= 3000
 		CALL 仕事追加処理関数(変更キャラ, LOCAL)
 	CASE IS >= 2000
-		現在仕事:変更キャラ:0 = LOCAL - 2000
-		現在仕事:変更キャラ:1 = 0
+		CALL 仕事変更確認(変更キャラ, LOCAL - 2000)
 	CASE 1300 TO 1308
 		INVERTBIT 秘書起床業務:変更キャラ:0, LOCAL - 1300
 	CASE 1000
@@ -228,31 +226,6 @@ SELECTCASE LOCAL
 	CASE 999
 		CALL 仕事切替時補正(変更キャラ)
 		ページ数 = 0
-		IF 高速船記録:派遣先登録 != ""
-			CALLFORM 高速船派遣先関数_%高速船記録:派遣先登録%("派遣条件")
-			IF RESULT == 0
-				CALLFORM 高速船派遣先関数_%高速船記録:派遣先登録%("解説文")
-				DRAWLINE
-				HTML_PRINT TSTR:ツールチップ受渡
-				PRINTL
-				DRAWLINE
-				PRINTL 以上の高速船派遣の条件を満たさなくなったため、派遣を中止します。
-				PRINTL よろしいですか？
-				PRINTBUTTONLC "[0] はい", 0
-				PRINTBUTTONLC "[1] いいえ", 1
-				PRINTL
-				BINPUT
-				IF RESULT == 0
-					高速船記録:派遣先登録 = 
-					高速船記録:派遣状態 = 
-					PRINTL
-					PRINTL
-					PRINTW 派遣を中止しました。
-				ELSE
-					GOTO 表示ループ
-				ENDIF
-			ENDIF
-		ENDIF
 		RETURN 0
 	CASE 998
 		INVERTBIT ソートタイプ, 0
@@ -489,3 +462,76 @@ SELECTCASE 現在仕事:キャラ番号:0
 		;知識を選べる
 		現在仕事:キャラ番号:1 = 選択番号 - 3000
 ENDSELECT
+
+
+
+@仕事変更確認(変更キャラ, 変更後仕事)
+#DIM 変更キャラ
+#DIM 変更後仕事
+#DIM 仕事一時保存, 2
+#DIM グループ番号
+
+仕事一時保存:0 = 現在仕事:変更キャラ:0
+仕事一時保存:1 = 現在仕事:変更キャラ:1
+
+現在仕事:変更キャラ:0 = 変更後仕事
+現在仕事:変更キャラ:1 = 0
+IF 高速船記録:派遣先登録 != ""
+	CALLFORM 高速船派遣先関数_%高速船記録:派遣先登録%("派遣条件")
+	IF RESULT == 0
+		CALLFORM 高速船派遣先関数_%高速船記録:派遣先登録%("解説文")
+		DRAWLINE
+		HTML_PRINT TSTR:ツールチップ受渡
+		PRINTL
+		DRAWLINE
+		PRINTL 以上の高速船派遣の条件を満たさなくなったため、派遣を中止します。
+		PRINTL よろしいですか？
+		PRINTBUTTONLC "[0] はい", 0
+		PRINTBUTTONLC "[1] いいえ", 1
+		PRINTL
+		BINPUT
+		IF RESULT == 0
+			高速船記録:派遣先登録 = 
+			高速船記録:派遣状態 = 
+			PRINTL
+			PRINTL
+			PRINTW 派遣を中止しました。
+		ELSE
+			現在仕事:変更キャラ:0 = 仕事一時保存:0
+			現在仕事:変更キャラ:1 = 仕事一時保存:1
+			RETURN 1
+		ENDIF
+	ENDIF
+ENDIF
+IF 変更後仕事 != 14 && 仕事一時保存:0 == 14 && アイドルステータス:変更キャラ:所属グループ番号 != 0
+	グループ番号 = アイドルステータス:変更キャラ:所属グループ番号 / 100
+	DRAWLINE
+	PRINTFORML ■%アイドルグループ名:グループ番号%
+	PRINTL 
+	PRINTFORML 　　知名度：{アイドルグループデータ:グループ番号:0}
+	PRINTFORML 　　メンバー：{アイドル管理_グループ人数(グループ番号)}人
+	PRINTFORML 　　持ち歌：{アイドル管理_持ち歌数(グループ番号)} / {アイドル管理_持ち歌枠(グループ番号)}曲
+	PRINTL
+	DRAWLINE
+	PRINTL 変更キャラは以上のアイドルグループに所属しています。
+	PRINTL このまま業務を変更した場合、以上のアイドルグループは解散されます。
+	PRINTL 持ち歌は全て破棄され、知名度も消えます。メンバーは無所属に戻ります。
+	PRINTL ※この処理は取り消すことが出来ません！
+	PRINTL
+	PRINTL よろしいですか？
+	PRINTBUTTONLC "[0] はい", 0
+	PRINTBUTTONLC "[1] いいえ", 1
+	PRINTL
+	BINPUT
+	IF RESULT == 0
+		PRINTL
+		PRINTL
+		PRINTFORMW 『%アイドルグループ名:グループ番号%』を解散しました。
+		CALL アイドルグループ解散処理(グループ番号)
+	ELSE
+		現在仕事:変更キャラ:0 = 仕事一時保存:0
+		現在仕事:変更キャラ:1 = 仕事一時保存:1
+		RETURN 1
+	ENDIF
+ENDIF
+
