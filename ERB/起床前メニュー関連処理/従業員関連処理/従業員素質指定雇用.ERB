@@ -42,6 +42,7 @@
 #DIM DYNAMIC ランダムキャラ招待不可フラグ
 #DIMS DYNAMIC ランダムキャラ服装名
 #DIMS DYNAMIC ランダムキャラ特殊種族
+#DIMS DYNAMIC ランダムキャラ特殊肌
 #DIM DYNAMIC 重複チェック用, 10
 #DIM DYNAMIC 表示モード, 2
 #DIM DYNAMIC 表示数カウント
@@ -418,6 +419,8 @@ SELECTCASE 表示モード
 							LOCALS:2 '= "（エルーン耳）"
 						CASE 3
 							LOCALS:2 '= "（ハーヴィン耳）"
+						CASE 4
+							LOCALS:2 '= @"（%GET_TALENTNAME(204, 肉体特徴数値保存:LOCAL)%）"
 					ENDSELECT
 				ELSE
 					LOCALS:2 '= ""
@@ -976,6 +979,22 @@ SELECTCASE 表示モード
 			LOCALS += "<br>"
 		ENDIF
 		; 身体特徴
+		LOCALS += @"<font color='#%見出し文字色%'>肌：</font>"
+		LOCALS += @"<font color='#%LOCALS:(2+(肉体特徴数値保存:4 == 0))%'><button value='{12150}'>[なし]</button></font>"
+		FOR LOCAL, 1, 6
+			LOCALS += @"<font color='#%LOCALS:(2+(肉体特徴数値保存:4 == LOCAL))%'><button value='{12150 + LOCAL}'>[%GET_TALENTNAME(204,LOCAL)%]</button></font>"
+		NEXT
+		LOCALS += "<br>"
+		; 特殊肌
+		IF 肉体特徴数値保存:4 == 5
+			IF ランダムキャラ特殊肌 != ""
+				LOCALS:1 = %ランダムキャラ特殊肌%
+			ELSE
+				LOCALS:1 = 未設定
+			ENDIF
+			LOCALS += @"<font color='#%見出し文字色%'>特殊肌名:</font><button value='{12159}'>[%LOCALS:1%]</button>"
+			LOCALS += "<br>"
+		ENDIF
 		LOCALS += @"<font color='#%見出し文字色%'>角：</font>"
 		IF 肉体特徴数値保存:0
 			LOCALS += @"<font color='#%LOCALS:3%'><button value='{12070}'>[あり]</button></font>"
@@ -1907,6 +1926,13 @@ SELECTCASE LOCAL
 		ランダムキャラ素質:32 = LOCAL - 12060
 	CASE 12070 TO 12073
 		INVERTBIT 肉体特徴数値保存:(LOCAL - 12070), 0
+	CASE 12150 TO 12155
+		肉体特徴数値保存:4 = LOCAL - 12150
+	CASE 12159
+		PRINTL 肌の名前を入力してください。
+		SETTEXTBOX ランダムキャラ特殊肌
+		CALL 入力処理_HTML記法警告付き()
+		ランダムキャラ特殊肌 = %SUBSTRING(RESULTS, 0, 24)%
 	CASE 12077 TO 12083
 		体型保存 = LOCAL - 12080
 		ウエスト保存 = EDIT用ウエスト算出(ランダムキャラ素質:1, 身長保存, ランダムキャラ素質:31, 体型保存)
@@ -2571,6 +2597,8 @@ SELECTCASE LOCAL
 				PRINTFORML 素質,エルーン耳,1
 			SIF 肉体特徴数値保存:3
 				PRINTFORML 素質,ハーヴィン耳,1
+			SIF 肉体特徴数値保存:4
+				PRINTFORML 素質,肌種別,{肉体特徴数値保存:4}
 			FOR LOCAL, 0, 300
 				SIF TALENT数値保存:LOCAL == 0
 					CONTINUE
@@ -2824,6 +2852,8 @@ SELECTCASE LOCAL
 			TALENT:(LOCAL:1):エルーン耳 = 1
 		SIF 肉体特徴数値保存:3
 			TALENT:(LOCAL:1):ハーヴィン耳 = 1
+		SIF 肉体特徴数値保存:4
+			TALENT:(LOCAL:1):肌種別 = 肉体特徴数値保存:4
 		FOR LOCAL, 0, 300
 			IF TALENT数値保存:LOCAL == 5
 				CONTINUE
@@ -3040,6 +3070,7 @@ SELECTCASE LOCAL
 			肉体特徴数値保存:1 = CSVTALENT(CSV番号, GETNUM(TALENT, "尻尾あり"))
 			肉体特徴数値保存:2 = CSVTALENT(CSV番号, GETNUM(TALENT, "エルーン耳"))
 			肉体特徴数値保存:3 = CSVTALENT(CSV番号, GETNUM(TALENT, "ハーヴィン耳"))
+			肉体特徴数値保存:4 = CSVTALENT(CSV番号, GETNUM(TALENT, "肌種別"))
 
 			年齢保存 = CSVBASE(CSV番号, GETNUM(BASE, "年齢"))
 			IF 年齢保存
