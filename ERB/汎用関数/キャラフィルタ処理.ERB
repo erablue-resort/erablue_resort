@@ -280,6 +280,14 @@ FOR 配列番号, 0, CHARANUM
 			ENDIF
 			CONTINUE
 		ENDIF
+		IF TOINT(LOCALS:0) == 259
+			CALL キャラ一覧素質絞り込み_ストライクゾーン(対象キャラ, キャラ一覧素質絞り込み:LOCAL)
+			IF RESULT > -1
+				合致フラグ = RESULT
+				BREAK
+			ENDIF
+			CONTINUE
+		ENDIF
 
 		;以下通常対処
 		IF LOCALS:2 == "▲"
@@ -930,7 +938,7 @@ DRAWLINE
 FOR LOCAL, 0, 1000
 	SIF TALENTNAME:LOCAL == ""
 		CONTINUE
-	SIF LOCAL >= 200 && LOCAL <= 219
+	SIF LOCAL >= 200 && LOCAL <= 219 && LOCAL != 204
 		CONTINUE
 	SIF GROUPMATCH(LOCAL, 162, 164, 165)
 		CONTINUE
@@ -947,6 +955,10 @@ FOR LOCAL, 0, 1000
 			ENDIF
 			;時空移動は１のみ
 			IF LOCAL == 255 && LOCAL:1 > 1
+				CONTINUE
+			ENDIF
+			;ストライクゾーンは１のみ
+			IF LOCAL == 259 && LOCAL:1 > 1
 				CONTINUE
 			ENDIF
 			SIF STRFIND(キャラ一覧素質絞り込み, @"{LOCAL}_{LOCAL:1}") >= 0
@@ -1083,6 +1095,45 @@ ELSE
 				;OR条件の場合は一個当てはまればOK
 				RETURN 1
 			ENDIF
+		ENDIF
+	ENDIF
+ENDIF
+
+RETURN -1
+
+
+@キャラ一覧素質絞り込み_ストライクゾーン(対象キャラ, 判定文字列)
+#DIM 対象キャラ
+#DIMS 判定文字列
+
+VARSET LOCALS
+SPLIT 判定文字列, "_", LOCALS
+
+;数値でNOを管理しているので、０と１以外は全部同じ扱い
+IF LOCALS:2 == "▲"
+	;マイナス検索
+	IF キャラ一覧素質絞り込み:99 == "AND"
+		IF TALENT:対象キャラ:(TOINT(LOCALS:0)) > 1 || TALENT:対象キャラ:(TOINT(LOCALS:0)) < 0
+			;ANDの場合は一個でも合致だとNG
+			RETURN 0
+		ENDIF
+	ELSE
+		IF TALENT:対象キャラ:(TOINT(LOCALS:0)) == 0 || TALENT:対象キャラ:(TOINT(LOCALS:0)) == 1
+			;OR条件の場合は一個アウトならOK
+			RETURN 1
+		ENDIF
+	ENDIF
+ELSE
+	;通常検索
+	IF キャラ一覧素質絞り込み:99 == "AND"
+		IF TALENT:対象キャラ:(TOINT(LOCALS:0)) == 0 || TALENT:対象キャラ:(TOINT(LOCALS:0)) == 1
+			;ANDの場合は一個でもアウトだとNG
+			RETURN 0
+		ENDIF
+	ELSE
+		IF TALENT:対象キャラ:(TOINT(LOCALS:0)) > 1 || TALENT:対象キャラ:(TOINT(LOCALS:0)) < 0
+			;OR条件の場合は一個当てはまればOK
+			RETURN 1
 		ENDIF
 	ENDIF
 ENDIF
