@@ -360,6 +360,20 @@ SELECTCASE ARG:1
 			CASE 2008
 				RETURNF 1
 		ENDSELECT
+	CASE 201
+		;キヴォトスの浴室
+		;通常の学院：浴室（下二桁08）
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && (ARG % 100) == 8
+			RETURNF 1
+		ENDIF
+		;ハイランダー鉄道学園・オデッセイ海洋高等学校：浴室（下二桁03）
+		IF ((ARG / 100) == 16 || (ARG / 100) == 22) && (ARG % 100) == 3
+			RETURNF 1
+		ENDIF
+		;シャーレ：共用浴室（下二桁04）
+		IF (ARG / 100) == 10 && (ARG % 100) == 4
+			RETURNF 1
+		ENDIF
 ENDSELECT
 
 ;サウナ
@@ -474,6 +488,12 @@ SELECTCASE ARG:1
 			CASE 4
 				RETURNF 1
 		ENDSELECT
+	;キヴォトス
+	CASE 201
+		;シャーレの男子更衣室
+		IF ARG >= 1001 && ARG <= 1006 && (ARG % 100) == 5
+			RETURNF 1
+		ENDIF
 ENDSELECT
 
 ;女性用施設
@@ -494,6 +514,20 @@ SELECTCASE ARG:1
 			CASE 5
 				RETURNF 1
 		ENDSELECT
+	;キヴォトス
+	CASE 201
+		;通常の学院の更衣室・浴室
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && GROUPMATCH(ARG % 100, 6, 8)
+			RETURNF 1
+		ENDIF
+		;ハイランダー鉄道学園・オデッセイ海洋高等学校の浴室
+		IF ((ARG / 100) == 16 || (ARG / 100) == 22) && (ARG % 100) == 3
+			RETURNF 1
+		ENDIF
+		;シャーレの女子更衣室
+		IF (ARG / 100) == 10 && (ARG % 100) == 6
+			RETURNF 1
+		ENDIF
 ENDSELECT
 
 @ROOM_SEX(ARG:1, ARG)
@@ -545,5 +579,30 @@ SELECTCASE 判定マップ種
 			CASE 3
 				RETURNF 1
 		ENDSELECT
+	CASE 201
+		;各学院の食堂（ハイランダー・オデッセイを除く）
+		IF (判定位置 / 100) >= 11 && (判定位置 / 100) <= 21 && (判定位置 / 100) != 16 && (判定位置 % 100) == 3
+			RETURNF 1
+		ENDIF
 ENDSELECT
 
+;-----------------------------------------------------------
+;入室性別制限
+;異性施設侵入のフィールド効果が無い場合、異性の施設には入れない
+;-----------------------------------------------------------
+@入室性別制限(マップ種別, 位置)
+#FUNCTION
+#DIM マップ種別
+#DIM 位置
+#DIM 部屋性別
+
+SIF フィールド展開:異性施設侵入
+	RETURNF 0
+SIF TALENT:MASTER:性別 == 0 || TALENT:MASTER:性別 == 3
+	RETURNF 0
+
+部屋性別 = ROOM_SEX(マップ種別, 位置)
+SIF 部屋性別 && TALENT:MASTER:性別 != 部屋性別
+	RETURNF 1
+
+RETURNF 0

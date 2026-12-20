@@ -1,0 +1,1459 @@
+﻿
+@MAP_VIEWING_201(AA)
+#DIMS REF AA, 0
+;マップの保存文字列名を指定
+;外出開始直後やロード直後はTFLAG:マップ種別が古い場合があるため、
+;現在位置から表示する派生マップを取得し直す
+TFLAG:マップ種別 = 派生マップ番号取得(CFLAG:PLAYER:現在マップ種別, CFLAG:PLAYER:現在位置)
+TRYCALLFORM MAP_RESORT_201_{TFLAG:マップ種別}(AA)
+
+@エリア情報登録_201(ARGS)
+SELECTCASE ARGS
+	CASE "エリア名"
+		TSTR:場所名受渡 = キヴォトス
+	CASE "エリア移動可能場所"
+		RETURN 1
+	CASE "選択肢名"
+		TSTR:場所名受渡 = キヴォトス
+	CASE "外出先出現条件"
+		;グラフが未初期化なら初期化する
+		IF NODE_COUNT_MAP201 == 0
+			CALL RESET_GRAPH_201
+		ENDIF
+		RETURN 1
+	CASE "外出先説明"
+		TSTR:ツールチップ受渡 = 
+		TSTR:ツールチップ受渡 += "■キヴォトス<br>"
+		TSTR:ツールチップ受渡 += "<br>"
+		TSTR:ツールチップ受渡 += "無数の学院が集まる学園都市。<br>"
+		TSTR:ツールチップ受渡 += "中央区には連邦生徒会本部（運動場・プール・図書館を含む）、シャーレ、公園があり、そこから各学院へ足を運ぶことができる。<br>"
+		TSTR:ツールチップ受渡 += "<br>"
+		TSTR:ツールチップ受渡 += "各学院には教室・食堂・トイレ・運動場・プール・図書館があり、更衣室と浴室、学生寮や宿舎も用意されている。<br>"
+		TSTR:ツールチップ受渡 += "ハイランダー鉄道学園は列車、オデッセイ海洋高等学校は船を思わせる造りで、ハイランダーはトイレ・宿舎・浴室・大広間、オデッセイはトイレ・宿舎・浴室・甲板がある。<br>"
+		TSTR:ツールチップ受渡 += "中央区のシャーレには、オフィス・トイレ・宿舎・共用の浴室・男女別の更衣室がある。<br>"
+		TSTR:ツールチップ受渡 += "中央区の公園には、SRTの生徒や旅の来訪者を見かけることがある。<br>"
+		TSTR:ツールチップ受渡 += "※更衣室や浴室は男性立入禁止だ。<br>"
+		TSTR:ツールチップ受渡 += "<br>"
+		TSTR:ツールチップ受渡 += "登場キャラ：ブルーアーカイブの生徒たち（時々ゲスト）<br>"
+ENDSELECT
+
+;-----------------------------------------------------------
+;ブルーアーカイブのキャラたちを登場させる
+;CSV\EXキャラデータ\ブルーアーカイブ に収録されている全キャラ
+;-----------------------------------------------------------
+@外出先_登場キャラ設定_201(対象キャラ)
+#DIM 対象キャラ
+#DIM 所属番号
+
+所属番号 = キヴォトス所属番号取得(対象キャラ)
+IF 所属番号 >= 1 && 所属番号 <= 14
+	RETURN 1
+ELSEIF 所属番号 == 15
+	;ゲストは一定確率でのみ登場する。
+	;リゾートに滞在中でも、この日だけは一時的にキヴォトスへ呼び出す
+	IF RAND:100 < 30
+		CFLAG:対象キャラ:滞在期間 = 0
+		RETURN 1
+	ENDIF
+ENDIF
+
+RETURN 0
+
+;-----------------------------------------------------------
+;所属番号取得
+;1～12：学院（11：ワイルドハント、12：オデッセイ）
+;13：連邦生徒会 / 14：無所属（路地裏） / 15：ゲスト
+;-----------------------------------------------------------
+@キヴォトス所属番号取得(キャラ番号)
+#FUNCTION
+#DIM キャラ番号
+
+SELECTCASE NO:キャラ番号
+	;ミレニアムサイエンススクール
+	CASE 1086, 1087, 1088, 1089, 1090, 1955, 2009, 3217, 3384, 3385, 3647
+		RETURNF 1
+	;トリニティ総合学園
+	CASE 2841, 2848, 2949, 3015, 3172, 3173, 3174, 3185, 3341, 3480, 3722, 3815
+		RETURNF 2
+	;ゲヘナ学園
+	CASE 1906, 3054, 3399, 3534
+		RETURNF 3
+	;百鬼夜行連合学院
+	CASE 3052, 3133, 3438, 3576, 3359, 3482
+		RETURNF 4
+	;アビドス高等学校
+	CASE 3175, 3218, 3279
+		RETURNF 5
+	;ハイランダー鉄道学園
+	CASE 2410, 2411, 3155
+		RETURNF 6
+	;SRT特殊学園
+	CASE 3533, 3536, 3539
+		RETURNF 7
+	;レッドウィンター連邦学園
+	CASE 2677, 2691
+		RETURNF 8
+	;ヴァルキューレ警察学校
+	CASE 1720
+		RETURNF 9
+	;山海経高級中学校
+	CASE 3280
+		RETURNF 10
+	;ワイルドハント芸術学院（グループ11）・オデッセイ海洋高等学校（グループ12）は
+	;現時点で該当キャラクターが登録されていないため割り当てなし
+	;連邦生徒会
+	CASE 1265, 3096
+		RETURNF 13
+	;無所属（スケバン）
+	CASE 3487
+		RETURNF 14
+	;ゲスト（初音ミク・御坂美琴・食蜂操祈）
+	CASE 2800, 3074, 2160
+		RETURNF 15
+ENDSELECT
+
+RETURNF 0
+
+;-----------------------------------------------------------
+;学校名取得
+;-----------------------------------------------------------
+@キヴォトス学校名取得(学校番号)
+#FUNCTIONS
+#DIM 学校番号
+
+SELECTCASE 学校番号
+	CASE 1
+		RETURNF "ミレニアムサイエンススクール"
+	CASE 2
+		RETURNF "トリニティ総合学園"
+	CASE 3
+		RETURNF "ゲヘナ学園"
+	CASE 4
+		RETURNF "百鬼夜行連合学院"
+	CASE 5
+		RETURNF "アビドス高等学校"
+	CASE 6
+		RETURNF "ハイランダー鉄道学園"
+	CASE 7
+		RETURNF "SRT特殊学園跡地"
+	CASE 8
+		RETURNF "レッドウィンター連邦学園"
+	CASE 9
+		RETURNF "ヴァルキューレ警察学校"
+	CASE 10
+		RETURNF "山海経高級中学校"
+	CASE 11
+		RETURNF "ワイルドハント芸術学院"
+	CASE 12
+		RETURNF "オデッセイ海洋高等学校"
+ENDSELECT
+
+RETURNF ""
+
+@キヴォトス学校略称取得(学校番号)
+#FUNCTIONS
+#DIM 学校番号
+
+SELECTCASE 学校番号
+	CASE 1
+		RETURNF "ミレニアム"
+	CASE 2
+		RETURNF "トリニティ"
+	CASE 3
+		RETURNF "ゲヘナ"
+	CASE 4
+		RETURNF "百鬼夜行"
+	CASE 5
+		RETURNF "アビドス"
+	CASE 6
+		RETURNF "ハイランダー"
+	CASE 7
+		RETURNF "SRT跡地"
+	CASE 8
+		RETURNF "レッドウィンター"
+	CASE 9
+		RETURNF "ヴァルキューレ"
+	CASE 10
+		RETURNF "山海経"
+	CASE 11
+		RETURNF "ワイルドハント"
+	CASE 12
+		RETURNF "オデッセイ"
+ENDSELECT
+
+RETURNF ""
+
+;-----------------------------------------------------------
+;学院内の場所名設定
+;-----------------------------------------------------------
+@キヴォトス_場所名取得(場所番号)
+#FUNCTIONS
+#DIM 場所番号
+#DIM 学校番号
+#DIM 部屋番号
+#DIMS 学校名
+#DIMS 部屋名
+
+;シャーレ
+IF 場所番号 >= 1001 && 場所番号 <= 1006
+	SELECTCASE 場所番号 % 100
+		CASE 1
+			RETURNF "シャーレ・オフィス"
+		CASE 2
+			RETURNF "シャーレ・トイレ"
+		CASE 3
+			RETURNF "シャーレ・宿舎"
+		CASE 4
+			RETURNF "シャーレ・浴室"
+		CASE 5
+			RETURNF "シャーレ・男子更衣室"
+		CASE 6
+			RETURNF "シャーレ・女子更衣室"
+	ENDSELECT
+	RETURNF ""
+ENDIF
+
+;公園
+IF 場所番号 >= 2301 && 場所番号 <= 2304
+	SELECTCASE 場所番号 % 100
+		CASE 1
+			RETURNF "公園・入口"
+		CASE 2
+			RETURNF "公園・噴水広場"
+		CASE 3
+			RETURNF "公園・ベンチ"
+		CASE 4
+			RETURNF "公園・遊具広場"
+	ENDSELECT
+	RETURNF ""
+ENDIF
+
+学校番号 = 場所番号 / 100 - 10
+部屋番号 = 場所番号 % 100
+IF 学校番号 < 1 || 学校番号 > 12
+	RETURNF ""
+ENDIF
+
+;ハイランダー鉄道学園・オデッセイ海洋高等学校は限定された部屋のみ
+IF 学校番号 == 6 || 学校番号 == 12
+	学校名 = %キヴォトス学校略称取得(学校番号)%
+	SELECTCASE 部屋番号
+		CASE 1
+			部屋名 = トイレ
+		CASE 2
+			部屋名 = 宿舎
+		CASE 3
+			部屋名 = 浴室
+		CASE 4
+			IF 学校番号 == 12
+				部屋名 = 甲板
+			ELSE
+				部屋名 = 大広間
+			ENDIF
+		CASEELSE
+			部屋名 = 
+	ENDSELECT
+	IF 部屋名 == ""
+		RETURNF ""
+	ENDIF
+	RETURNF @"%学校名%・%部屋名%"
+ENDIF
+
+;通常の学院（01～12）。固有の場所名を返す
+SELECTCASE 学校番号
+	CASE 1
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "ミレニアムタワー"
+			CASE 2
+				RETURNF "ミレニアム・教室"
+			CASE 3
+				RETURNF "ミレニアム・食堂"
+			CASE 4
+				RETURNF "ミレニアム・トイレ"
+			CASE 6
+				RETURNF "ミレニアム・更衣室"
+			CASE 8
+				RETURNF "ミレニアム・浴室"
+			CASE 9
+				RETURNF "ミレニアム・学生寮"
+			CASE 11
+				RETURNF "ミレニアム・プール"
+			CASE 12
+				RETURNF "ミレニアム・図書館"
+			CASE 13
+				RETURNF "ミレニアム・モノレール駅"
+			CASE 14
+				RETURNF "ミレニアム・校内売店"
+			CASE 15
+				RETURNF "ミレニアム・実験センター"
+			CASE 16
+				RETURNF "ミレニアム・データセンター"
+			CASE 17
+				RETURNF "ミレニアム・発電所"
+			CASE 18
+				RETURNF "ミレニアム・トレーニングセンター"
+		ENDSELECT
+	CASE 2
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "トリニティ・行政棟"
+			CASE 2
+				RETURNF "トリニティ・教室"
+			CASE 3
+				RETURNF "トリニティ・食堂"
+			CASE 4
+				RETURNF "トリニティ・トイレ"
+			CASE 6
+				RETURNF "トリニティ・更衣室"
+			CASE 8
+				RETURNF "トリニティ・浴室"
+			CASE 9
+				RETURNF "トリニティ・学生寮"
+			CASE 10
+				RETURNF "トリニティ・運動場"
+			CASE 11
+				RETURNF "トリニティ・プール"
+			CASE 12
+				RETURNF "トリニティ・中央図書館"
+			CASE 13
+				RETURNF "トリニティ大聖堂"
+			CASE 14
+				RETURNF "トリニティ広場"
+			CASE 15
+				RETURNF "トリニティ・部活会館"
+			CASE 16
+				RETURNF "トリニティ・バーシス・スコラ"
+			CASE 17
+				RETURNF "トリニティ・美術館"
+			CASE 18
+				RETURNF "トリニティ・音楽堂"
+			CASE 19
+				RETURNF "トリニティ・古書館"
+		ENDSELECT
+	CASE 3
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "ゲヘナ第一校舎"
+			CASE 3
+				RETURNF "ゲヘナ・食堂"
+			CASE 4
+				RETURNF "ゲヘナ・トイレ"
+			CASE 6
+				RETURNF "ゲヘナ・更衣室"
+			CASE 8
+				RETURNF "ゲヘナ・浴室"
+			CASE 9
+				RETURNF "ゲヘナ・学生寮"
+			CASE 10
+				RETURNF "ゲヘナ学園中央運動場"
+			CASE 11
+				RETURNF "ゲヘナ・プール"
+			CASE 12
+				RETURNF "ゲヘナ・図書館"
+			CASE 13
+				RETURNF "ゲヘナ学園部活棟"
+			CASE 14
+				RETURNF "ゲヘナ学園中庭"
+			CASE 15
+				RETURNF "ゲヘナ第二校舎"
+			CASE 16
+				RETURNF "ゲヘナ学生広場"
+			CASE 17
+				RETURNF "ゲヘナ風紀委員会本部"
+			CASE 18
+				RETURNF "ゲヘナ旧校舎"
+		ENDSELECT
+	CASE 4
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "百鬼夜行陰陽部本館"
+			CASE 2
+				RETURNF "百鬼夜行・教室"
+			CASE 3
+				RETURNF "百鬼夜行・食堂"
+			CASE 4
+				RETURNF "百鬼夜行・トイレ"
+			CASE 6
+				RETURNF "百鬼夜行・更衣室"
+			CASE 8
+				RETURNF "百鬼夜行・浴室"
+			CASE 9
+				RETURNF "百鬼夜行・学生寮"
+			CASE 10
+				RETURNF "百鬼夜行・運動場"
+			CASE 11
+				RETURNF "百鬼夜行・プール"
+			CASE 12
+				RETURNF "百鬼夜行・図書館"
+			CASE 13
+				RETURNF "百鬼夜行・中央広場"
+			CASE 14
+				RETURNF "百鬼夜行・陰陽部公演会場"
+			CASE 15
+				RETURNF "百鬼夜行・大庭園"
+			CASE 16
+				RETURNF "百鬼夜行商店街"
+			CASE 17
+				RETURNF "百鬼夜行・伝統博物館"
+			CASE 18
+				RETURNF "百鬼夜行・神木展望台"
+		ENDSELECT
+	CASE 5
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "アビドス本館"
+			CASE 2
+				RETURNF "アビドス・教室"
+			CASE 3
+				RETURNF "アビドス・食堂"
+			CASE 4
+				RETURNF "アビドス・トイレ"
+			CASE 6
+				RETURNF "アビドス・更衣室"
+			CASE 8
+				RETURNF "アビドス・浴室"
+			CASE 9
+				RETURNF "アビドス旧校舎"
+			CASE 10
+				RETURNF "アビドス運動場"
+			CASE 11
+				RETURNF "アビドスプール"
+			CASE 12
+				RETURNF "アビドス図書館"
+			CASE 13
+				RETURNF "アビドス体育館"
+		ENDSELECT
+	CASE 7
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "SRT跡地・礼堂"
+			CASE 2
+				RETURNF "SRT跡地・教室"
+			CASE 3
+				RETURNF "SRT跡地・食堂"
+			CASE 4
+				RETURNF "SRT跡地・トイレ"
+			CASE 6
+				RETURNF "SRT跡地・更衣室"
+			CASE 8
+				RETURNF "SRT跡地・浴室"
+			CASE 9
+				RETURNF "SRT跡地・学生寮"
+			CASE 10
+				RETURNF "SRT跡地・運動場"
+			CASE 11
+				RETURNF "SRT跡地・プール"
+			CASE 12
+				RETURNF "SRT跡地・図書館"
+		ENDSELECT
+	CASE 8
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "レッドウィンター事務局"
+			CASE 2
+				RETURNF "レッドウィンター・教室"
+			CASE 3
+				RETURNF "レッドウィンター・第三公共供給所"
+			CASE 4
+				RETURNF "レッドウィンター・トイレ"
+			CASE 6
+				RETURNF "レッドウィンター・更衣室"
+			CASE 8
+				RETURNF "レッドウィンター・浴室"
+			CASE 9
+				RETURNF "レッドウィンター・第一共同宿舎"
+			CASE 10
+				RETURNF "レッドウィンター・運動場"
+			CASE 11
+				RETURNF "レッドウィンター・プール"
+			CASE 12
+				RETURNF "レッドウィンター・図書館"
+			CASE 13
+				RETURNF "レッドウィンター・赤ひげ革命広場"
+			CASE 14
+				RETURNF "レッドウィンター・旧227号校舎"
+			CASE 15
+				RETURNF "レッドウィンター・ベルーガ市場"
+		ENDSELECT
+	CASE 9
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "ヴァルキューレ・礼堂"
+			CASE 2
+				RETURNF "ヴァルキューレ・教室"
+			CASE 3
+				RETURNF "ヴァルキューレ・食堂"
+			CASE 4
+				RETURNF "ヴァルキューレ・トイレ"
+			CASE 6
+				RETURNF "ヴァルキューレ・更衣室"
+			CASE 8
+				RETURNF "ヴァルキューレ・浴室"
+			CASE 9
+				RETURNF "ヴァルキューレ・学生寮"
+			CASE 10
+				RETURNF "ヴァルキューレ・運動場"
+			CASE 11
+				RETURNF "ヴァルキューレ・プール"
+			CASE 12
+				RETURNF "ヴァルキューレ・図書館"
+		ENDSELECT
+	CASE 10
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "山海経・六和閣"
+			CASE 2
+				RETURNF "山海経・教室"
+			CASE 3
+				RETURNF "山海経・食堂"
+			CASE 4
+				RETURNF "山海経・トイレ"
+			CASE 6
+				RETURNF "山海経・更衣室"
+			CASE 8
+				RETURNF "山海経・浴室"
+			CASE 9
+				RETURNF "山海経・学生寮"
+			CASE 10
+				RETURNF "山海経・運動場"
+			CASE 11
+				RETURNF "山海経・プール"
+			CASE 12
+				RETURNF "山海経・図書館"
+			CASE 13
+				RETURNF "山海経・玄武商会"
+			CASE 14
+				RETURNF "山海経・梅花園本館"
+			CASE 15
+				RETURNF "山海経・錬丹術研究会"
+			CASE 16
+				RETURNF "山海経・茶園"
+			CASE 17
+				RETURNF "山海経・竹林"
+			CASE 18
+				RETURNF "山海経・白虎公園"
+			CASE 19
+				RETURNF "山海経・桃源郷"
+		ENDSELECT
+	CASE 11
+		SELECTCASE 部屋番号
+			CASE 1
+				RETURNF "ワイルドハント・本館"
+			CASE 2
+				RETURNF "ワイルドハント・大講堂"
+			CASE 3
+				RETURNF "ワイルドハント・食堂"
+			CASE 4
+				RETURNF "ワイルドハント・トイレ"
+			CASE 6
+				RETURNF "ワイルドハント・更衣室"
+			CASE 8
+				RETURNF "ワイルドハント・浴室"
+			CASE 9
+				RETURNF "ワイルドハント寮"
+			CASE 10
+				RETURNF "ワイルドハント・運動場"
+			CASE 11
+				RETURNF "ワイルドハント・プール"
+			CASE 12
+				RETURNF "ワイルドハント・図書館"
+			CASE 13
+				RETURNF "ワイルドハント・芸術情報館"
+			CASE 15
+				RETURNF "ワイルドハント美術館"
+			CASE 16
+				RETURNF "ワイルドハント・名もなき鐘塔"
+			CASE 17
+				RETURNF "ワイルドハント・芸術の街"
+		ENDSELECT
+ENDSELECT
+
+RETURNF ""
+
+;-----------------------------------------------------------
+;通常学院の最大部屋番号
+;-----------------------------------------------------------
+@キヴォトス_学院最大部屋番号取得(学校番号)
+#FUNCTION
+#DIM 学校番号
+
+SELECTCASE 学校番号
+	CASE 1
+		RETURNF 18
+	CASE 2
+		RETURNF 19
+	CASE 3
+		RETURNF 18
+	CASE 4
+		RETURNF 18
+	CASE 5
+		RETURNF 13
+	CASE 7
+		RETURNF 12
+	CASE 8
+		RETURNF 15
+	CASE 9
+		RETURNF 12
+	CASE 10
+		RETURNF 19
+	CASE 11
+		RETURNF 17
+ENDSELECT
+
+RETURNF 0
+
+;-----------------------------------------------------------
+;学院の部屋が有効か
+;-----------------------------------------------------------
+@キヴォトス_学院部屋が有効(学校番号, 部屋番号)
+#FUNCTION
+#DIM 学校番号
+#DIM 部屋番号
+#DIM 最大部屋
+
+IF 学校番号 < 1 || 学校番号 > 12
+	RETURNF 0
+ENDIF
+
+最大部屋 = キヴォトス_学院最大部屋番号取得(学校番号)
+IF 部屋番号 < 1 || 部屋番号 > 最大部屋
+	RETURNF 0
+ENDIF
+SIF 部屋番号 == 5 || 部屋番号 == 7
+	RETURNF 0
+;ミレニアム：運動場はトレーニングセンターが兼ねる
+SIF 学校番号 == 1 && 部屋番号 == 10
+	RETURNF 0
+;ゲヘナ：教室は第一校舎が兼ねる
+SIF 学校番号 == 3 && 部屋番号 == 2
+	RETURNF 0
+;ワイルドハント：02の大講堂が教室を兼ねる（旧14は削除）
+SIF 学校番号 == 11 && 部屋番号 == 14
+	RETURNF 0
+
+RETURNF 1
+
+;-----------------------------------------------------------
+;学院の教室・運動場の部屋番号
+;-----------------------------------------------------------
+@キヴォトス_学院教室部屋番号取得(学校番号)
+#FUNCTION
+#DIM 学校番号
+
+;ゲヘナは第一校舎が教室
+SIF 学校番号 == 3
+	RETURNF 1
+
+RETURNF 2
+
+@キヴォトス_学院運動場部屋番号取得(学校番号)
+#FUNCTION
+#DIM 学校番号
+
+;ミレニアムはトレーニングセンターが運動場
+SIF 学校番号 == 1
+	RETURNF 18
+
+RETURNF 10
+
+;-----------------------------------------------------------
+;施設コマンドの使用可能位置
+;-----------------------------------------------------------
+@キヴォトス_戦闘訓練可能位置(場所番号)
+#FUNCTION
+#DIM 場所番号
+
+;運動場、ミレニアムのトレーニングセンター、アビドスの体育館、連邦生徒会運動場
+IF GROUPMATCH(場所番号, 7, 1118, 1210, 1310, 1410, 1510, 1513, 1710, 1810, 1910, 2010, 2110)
+	RETURNF 1
+ENDIF
+
+RETURNF 0
+
+@キヴォトス_勉強可能位置(場所番号)
+#FUNCTION
+#DIM 場所番号
+
+;各学院の図書館、トリニティの古書館、連邦生徒会図書館
+IF GROUPMATCH(場所番号, 9, 1112, 1212, 1219, 1312, 1412, 1512, 1712, 1812, 1912, 2012, 2112)
+	RETURNF 1
+ENDIF
+
+RETURNF 0
+
+;-----------------------------------------------------------
+;キヴォトス中央区 マップ
+;-----------------------------------------------------------
+@MAP_RESORT_201_0(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　　　　　　◆ キヴォトス中央区 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 中央広場
+AA:(MAP++) = 
+AA:(MAP++) = 　02 連邦生徒会本部
+AA:(MAP++) = 　03 連邦生徒会執務室
+AA:(MAP++) = 　04 連邦生徒会宿直室
+AA:(MAP++) = 　07 連邦生徒会運動場
+AA:(MAP++) = 　08 連邦生徒会プール
+AA:(MAP++) = 　09 連邦生徒会図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　05 中央通り
+AA:(MAP++) = 　06 裏路地
+AA:(MAP++) = 
+AA:(MAP++) = 　◆ シャーレ ◆
+AA:(MAP++) = 　Ⅺ
+AA:(MAP++) = 
+AA:(MAP++) = 　◆ 公園 ◆
+AA:(MAP++) = 　γ
+AA:(MAP++) = 
+AA:(MAP++) = 　◆ 学院一覧 ◆
+AA:(MAP++) = 　Ⅰ
+AA:(MAP++) = 　Ⅱ
+AA:(MAP++) = 　Ⅲ
+AA:(MAP++) = 　Ⅳ
+AA:(MAP++) = 　Ⅴ
+AA:(MAP++) = 　Ⅵ
+AA:(MAP++) = 　Ⅶ
+AA:(MAP++) = 　Ⅷ
+AA:(MAP++) = 　Ⅸ
+AA:(MAP++) = 　Ⅹ
+AA:(MAP++) = 　α
+AA:(MAP++) = 　β
+AA:(MAP++) = 
+AA:(MAP++) = 　※施設名を選ぶと、その場所へ移動します。
+
+@GETPLACENAME_201_0(ARG)
+#FUNCTION
+SELECTCASE ARG
+	CASE 1
+		TSTR:場所名受渡 = キヴォトス中央広場
+	CASE 2
+		TSTR:場所名受渡 = 連邦生徒会本部
+	CASE 3
+		TSTR:場所名受渡 = 連邦生徒会執務室
+	CASE 4
+		TSTR:場所名受渡 = 連邦生徒会宿直室
+	CASE 5
+		TSTR:場所名受渡 = キヴォトス中央通り
+	CASE 6
+		TSTR:場所名受渡 = キヴォトス裏路地
+	CASE 7
+		TSTR:場所名受渡 = 連邦生徒会運動場
+	CASE 8
+		TSTR:場所名受渡 = 連邦生徒会プール
+	CASE 9
+		TSTR:場所名受渡 = 連邦生徒会図書館
+ENDSELECT
+
+@DRAW_MAP_BG_201_0(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+
+SELECTCASE SLICED
+	CASE "Ⅰ"
+		表示文字列 += @"<button value='1101'>ミレニアム</button>"
+	CASE "Ⅱ"
+		表示文字列 += @"<button value='1201'>トリニティ</button>"
+	CASE "Ⅲ"
+		表示文字列 += @"<button value='1301'>ゲヘナ</button>"
+	CASE "Ⅳ"
+		表示文字列 += @"<button value='1401'>百鬼夜行</button>"
+	CASE "Ⅴ"
+		表示文字列 += @"<button value='1501'>アビドス</button>"
+	CASE "Ⅵ"
+		表示文字列 += @"<button value='1604'>ハイランダー鉄道学園</button>"
+	CASE "Ⅶ"
+		表示文字列 += @"<button value='1701'>SRT特殊学園跡地</button>"
+	CASE "Ⅷ"
+		表示文字列 += @"<button value='1801'>レッドウィンター</button>"
+	CASE "Ⅸ"
+		表示文字列 += @"<button value='1901'>ヴァルキューレ</button>"
+	CASE "Ⅹ"
+		表示文字列 += @"<button value='2001'>山海経</button>"
+	CASE "Ⅺ"
+		表示文字列 += @"<button value='1001'>シャーレ</button>"
+	CASE "α"
+		表示文字列 += @"<button value='2101'>ワイルドハント芸術学院</button>"
+	CASE "β"
+		表示文字列 += @"<button value='2204'>オデッセイ海洋高等学校</button>"
+	CASE "γ"
+		表示文字列 += @"<button value='2301'>公園</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+;-----------------------------------------------------------
+;シャーレ マップ
+;-----------------------------------------------------------
+@MAP_RESORT_201_10(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ シャーレ ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 オフィス
+AA:(MAP++) = 　02 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　03 宿舎
+AA:(MAP++) = 
+AA:(MAP++) = 　04 浴室
+AA:(MAP++) = 　05 男子更衣室
+AA:(MAP++) = 　06 女子更衣室
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_10(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_10(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+;-----------------------------------------------------------
+;各学院のマップ
+;-----------------------------------------------------------
+@MAP_RESORT_201_11(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ ミレニアムサイエンススクール ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 ミレニアムタワー
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 モノレール駅
+AA:(MAP++) = 　14 校内売店
+AA:(MAP++) = 
+AA:(MAP++) = 　15 実験センター
+AA:(MAP++) = 　16 データセンター
+AA:(MAP++) = 
+AA:(MAP++) = 　17 発電所
+AA:(MAP++) = 　18 トレーニングセンター
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_11(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_11(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_12(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ トリニティ総合学園 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 行政棟
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 中央図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 トリニティ大聖堂
+AA:(MAP++) = 　14 トリニティ広場
+AA:(MAP++) = 
+AA:(MAP++) = 　15 部活会館
+AA:(MAP++) = 　16 バーシス・スコラ
+AA:(MAP++) = 
+AA:(MAP++) = 　17 美術館
+AA:(MAP++) = 　18 音楽堂
+AA:(MAP++) = 
+AA:(MAP++) = 　19 古書館
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_12(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_12(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_13(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ ゲヘナ学園 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 ゲヘナ第一校舎
+AA:(MAP++) = 
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 ゲヘナ学園中央運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 ゲヘナ学園部活棟
+AA:(MAP++) = 　14 ゲヘナ学園中庭
+AA:(MAP++) = 
+AA:(MAP++) = 　15 ゲヘナ第二校舎
+AA:(MAP++) = 　16 ゲヘナ学生広場
+AA:(MAP++) = 
+AA:(MAP++) = 　17 ゲヘナ風紀委員会本部
+AA:(MAP++) = 　18 ゲヘナ旧校舎
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_13(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_13(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_14(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ 百鬼夜行連合学院 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 百鬼夜行陰陽部本館
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 中央広場
+AA:(MAP++) = 　14 陰陽部公演会場
+AA:(MAP++) = 
+AA:(MAP++) = 　15 大庭園
+AA:(MAP++) = 　16 百鬼夜行商店街
+AA:(MAP++) = 
+AA:(MAP++) = 　17 伝統博物館
+AA:(MAP++) = 　18 神木展望台
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_14(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_14(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_15(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ アビドス高等学校 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 アビドス本館
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 アビドス旧校舎
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 アビドス運動場
+AA:(MAP++) = 　11 アビドスプール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 アビドス図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 アビドス体育館
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_15(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_15(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_16(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ ハイランダー鉄道学園 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　　　　＿＿＿＿＿＿＿＿
+AA:(MAP++) = 　　　／　車　内　＼
+AA:(MAP++) = 　　｜　01 トイレ
+AA:(MAP++) = 　　｜　02 宿舎
+AA:(MAP++) = 　　｜　03 浴室
+AA:(MAP++) = 　　｜　04 大広間
+AA:(MAP++) = 　　＼＿＿＿＿＿＿＿＿／
+AA:(MAP++) = 　　　　○　　　○
+AA:(MAP++) = 
+AA:(MAP++) = 　　（戻）
+
+@GETPLACENAME_201_16(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_16(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_17(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ SRT特殊学園跡地 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 礼堂
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_17(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_17(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_18(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ レッドウィンター連邦学園 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 レッドウィンター事務局
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 第一共同宿舎
+AA:(MAP++) = 　03 第三公共供給所
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 赤ひげ革命広場
+AA:(MAP++) = 　14 旧227号校舎
+AA:(MAP++) = 
+AA:(MAP++) = 　15 ベルーガ市場
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_18(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_18(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_19(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ ヴァルキューレ警察学校 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 礼堂
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_19(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_19(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_20(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ 山海経高級中学校 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 六和閣
+AA:(MAP++) = 
+AA:(MAP++) = 　02 教室
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 学生寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 玄武商会
+AA:(MAP++) = 　14 梅花園本館
+AA:(MAP++) = 
+AA:(MAP++) = 　15 錬丹術研究会
+AA:(MAP++) = 　16 茶園
+AA:(MAP++) = 
+AA:(MAP++) = 　17 竹林
+AA:(MAP++) = 　18 白虎公園
+AA:(MAP++) = 
+AA:(MAP++) = 　19 桃源郷
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_20(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_20(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_21(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ ワイルドハント芸術学院 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　01 本館
+AA:(MAP++) = 
+AA:(MAP++) = 　02 大講堂
+AA:(MAP++) = 　04 トイレ
+AA:(MAP++) = 
+AA:(MAP++) = 　06 更衣室
+AA:(MAP++) = 　08 浴室
+AA:(MAP++) = 
+AA:(MAP++) = 　09 ワイルドハント寮
+AA:(MAP++) = 　03 食堂
+AA:(MAP++) = 
+AA:(MAP++) = 　10 運動場
+AA:(MAP++) = 　11 プール
+AA:(MAP++) = 
+AA:(MAP++) = 　12 図書館
+AA:(MAP++) = 
+AA:(MAP++) = 　13 芸術情報館
+AA:(MAP++) = 
+AA:(MAP++) = 　15 ワイルドハント美術館
+AA:(MAP++) = 　16 名もなき鐘塔
+AA:(MAP++) = 
+AA:(MAP++) = 　17 芸術の街
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_21(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_21(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+@MAP_RESORT_201_22(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ オデッセイ海洋高等学校 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　　　　　　∧
+AA:(MAP++) = 　　　　　／　＼
+AA:(MAP++) = 　　　　／　船内　＼
+AA:(MAP++) = 　　　｜　01 トイレ
+AA:(MAP++) = 　　　｜　02 宿舎
+AA:(MAP++) = 　　　｜　03 浴室
+AA:(MAP++) = 　　　｜　04 甲板
+AA:(MAP++) = 　　　＼＿＿＿＿＿＿／
+AA:(MAP++) = 　　～～～～～～～～～～
+AA:(MAP++) = 
+AA:(MAP++) = 　　（戻）
+
+@GETPLACENAME_201_22(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_22(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+;-----------------------------------------------------------
+;公園 マップ
+;-----------------------------------------------------------
+@MAP_RESORT_201_23(AA)
+#DIMS REF AA, 0
+#DIM MAP
+MAP = 0
+AA:(MAP++) = 　　　◆ 公園 ◆
+AA:(MAP++) = 
+AA:(MAP++) = 　　∧∧　　　　∧∧
+AA:(MAP++) = 　01 入口
+AA:(MAP++) = 
+AA:(MAP++) = 　02 噴水広場
+AA:(MAP++) = 　03 ベンチ
+AA:(MAP++) = 　04 遊具広場
+AA:(MAP++) = 
+AA:(MAP++) = 　（戻）
+
+@GETPLACENAME_201_23(ARG)
+#FUNCTION
+TSTR:場所名受渡 = %キヴォトス_場所名取得(ARG)%
+
+@DRAW_MAP_BG_201_23(SLICED, 表示文字列)
+#DIMS REF 表示文字列
+#DIMS SLICED
+SELECTCASE SLICED
+	CASE "戻"
+		表示文字列 += @"<button value='1'>中央広場へ戻る</button>"
+	CASEELSE
+		表示文字列 += @"%SLICED%"
+ENDSELECT
+
+;-----------------------------------------------------------
+;キヴォトス移動時間用
+;-----------------------------------------------------------
+@キヴォトス_移動地域取得(場所番号)
+#FUNCTION
+#DIM 場所番号
+
+;中央区
+IF 場所番号 >= 1 && 場所番号 <= 9
+	RESULT = 0
+	RETURNF 0
+ENDIF
+
+;シャーレ(10)、各学院(11～22)、公園(23)
+IF 場所番号 >= 1001 && 場所番号 <= 2399
+	RESULT = 場所番号 / 100
+	RETURNF 場所番号 / 100
+ENDIF
+
+RESULT = -1
+RETURNF -1
+
+@キヴォトス_移動完了時追加処理()
+#DIM 開始位置
+#DIM 開始マップ
+#DIM 到着位置
+#DIM 開始地域
+#DIM 到着地域
+#DIM 追加時間
+
+開始位置 = キヴォトス移動開始位置
+開始マップ = キヴォトス移動開始マップ
+キヴォトス移動開始位置 = 0
+キヴォトス移動開始マップ = 0
+
+IF 開始マップ != 201 || CFLAG:MASTER:現在マップ種別 != 201
+	RETURN 0
+ENDIF
+
+到着位置 = CFLAG:MASTER:現在位置
+IF 開始位置 == 到着位置
+	RETURN 0
+ENDIF
+
+開始地域 = キヴォトス_移動地域取得(開始位置)
+到着地域 = キヴォトス_移動地域取得(到着位置)
+IF 開始地域 < 0 || 到着地域 < 0 || 開始地域 == 到着地域
+	RETURN 0
+ENDIF
+
+;アビドス（学校番号5＝地域15）が絡む移動は大幅に時間がかかる
+IF 開始地域 == 15 || 到着地域 == 15
+	追加時間 = 20
+ELSE
+	追加時間 = 5
+ENDIF
+
+TIME += 追加時間
+RETURN 1
+
+;-----------------------------------------------------------
+;外出先で封印するコマンド
+;-----------------------------------------------------------
+@外出先_封印コマンド設定_201(コマンド番号)
+#FUNCTION
+#DIMS コマンド番号
+
+;コマンド番号が封印するものなら０を返す、封印しないなら１を返す
+
+;戦闘訓練・勉強は対応する施設でのみ許可する
+IF コマンド番号 == "411"
+	IF キヴォトス_戦闘訓練可能位置(CFLAG:MASTER:現在位置)
+		RETURNF 1
+	ENDIF
+	RETURNF 0
+ELSEIF コマンド番号 == "412"
+	IF キヴォトス_勉強可能位置(CFLAG:MASTER:現在位置)
+		RETURNF 1
+	ENDIF
+	RETURNF 0
+ENDIF
+
+;日常系
+SIF GROUPMATCH(コマンド番号, "301", "316", "317", "318", "305", "320", "401", "402", "403", "404", "405")
+	RETURNF 0
+
+;性処理
+SIF GROUPMATCH(コマンド番号, "315")
+	RETURNF 0
+
+;セクハラ
+SIF GROUPMATCH(コマンド番号, "363")
+	RETURNF 0
+
+;業務系・誘い系
+SIF GROUPMATCH(コマンド番号, "600", "601", "602", "603", "604", "605")
+	RETURNF 0
+
+RETURNF 1

@@ -40,6 +40,17 @@ CALL 移動時モード消去(PLAYER)
 ;表示マップ種類を代入
 TFLAG:マップ種別 = 派生マップ番号取得(CFLAG:PLAYER:現在マップ種別, CFLAG:PLAYER:現在位置)
 
+;キヴォトスでの移動開始地点を記録する（RESTART時は上書きしない）
+IF !TFLAG:長距離移動時_目的地格納 && !TFLAG:コマンド外移動時_目的地格納 && !TFLAG:エリア切り替え時_目的地格納
+	IF CFLAG:PLAYER:現在マップ種別 == 201
+		キヴォトス移動開始マップ = 201
+		キヴォトス移動開始位置 = CFLAG:MASTER:現在位置
+	ELSE
+		キヴォトス移動開始マップ = 0
+		キヴォトス移動開始位置 = 0
+	ENDIF
+ENDIF
+
 IF TFLAG:エリア切り替え時_目的地格納 - 100 == CFLAG:MASTER:現在マップ種別 && TFLAG:コマンド外移動時_目的地格納 == CFLAG:MASTER:現在位置
 	CALL 移動初期化処理
 	RETURN -1
@@ -145,6 +156,7 @@ IF TFLAG:長距離移動時_目的地格納
 	ELSEIF TFLAG:長距離移動時_目的地格納 == CFLAG:MASTER:現在位置 || 同一場所判定(TFLAG:長距離移動時_目的地格納, CFLAG:MASTER:現在位置)
 		TFLAG:長距離移動時_目的地格納 = 0
 		IF !TFLAG:エリア切り替え時_目的地格納
+			CALL キヴォトス_移動完了時追加処理()
 			CALL 移動初期化処理
 			RETURN 0
 		ENDIF
@@ -239,6 +251,7 @@ IF TFLAG:長距離移動時_目的地格納
 		TFLAG:マップ種別 = 派生マップ番号取得(CFLAG:PLAYER:現在マップ種別, CFLAG:PLAYER:現在位置)
 		;遠距離移動フラグ消去
 		IF !TFLAG:エリア切り替え時_目的地格納
+			CALL キヴォトス_移動完了時追加処理()
 			CALL 移動初期化処理
 			TIME += 1
 			RETURN 0
@@ -267,7 +280,7 @@ DRAWLINE
 PRINTL 
 PRINTFORML 現在{CFLAG:MASTER:現在位置}:%GETPLACENAME(CFLAG:PLAYER:現在マップ種別, CFLAG:MASTER:現在位置)%にいます
 
-FOR LOCAL,0,2100
+FOR LOCAL,0,マップ部屋番号上限
 	SIF CFLAG:PLAYER:現在マップ種別 != 0 && LOCAL >= 1000
 		BREAK
 	SIF 存在しない移動先(CFLAG:PLAYER:現在マップ種別, LOCAL)
@@ -316,6 +329,12 @@ IF LOCAL:10 == -1
 		SIF GETPLACENAME(CFLAG:PLAYER:現在マップ種別, LOCAL) == RESULTS
 			LOCAL:10 = LOCAL
 	NEXT
+ENDIF
+;異性施設への立ち入り制限（異性施設侵入の効果がある場合は許可）
+IF 入室性別制限(CFLAG:PLAYER:現在マップ種別, LOCAL:10)
+	DRAWLINE
+	PRINTFORMW ここは男性立入禁止の施設だ。%CALLNAME:MASTER%は入ることができない。
+	GOTO INPUT_LOOP
 ENDIF
 CALL 表示マップ切り替え判定(LOCAL:10)
 LOCAL = RESULT
