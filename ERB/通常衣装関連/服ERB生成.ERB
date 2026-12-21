@@ -3,6 +3,7 @@
 #DIM 表示番号, 20
 #DIMS 服名保存
 #DIM 服種別設定保存
+#DIM 服カテゴリ設定保存
 #DIM 入手手段設定保存
 #DIM 編集モード
 #DIMS 説明文章, 10
@@ -23,6 +24,7 @@ LOCALS =
 LOCALS += "<div rect='81,375,1937,2812' padding='75' border='31' bcolor='#C0C0C0'>"
 LOCALS += "<button value='100'>[100] 名前を設定する</button><br>"
 LOCALS += "<button value='101'>[101] 服種別を設定する</button><br>"
+LOCALS += "<button value='110'>[110] 服カテゴリを設定する</button><br>"
 LOCALS += "<button value='102'>[102] 入手手段を設定する</button><br>"
 IF 入手手段設定保存 == 2
 	LOCALS += "<button value='103'>[103] 販売価格を設定する</button><br>"
@@ -249,6 +251,46 @@ SELECTCASE RESULT
 			SIF RESULT >= 2
 				PRINTFORMW ERB出力後、改めて着用条件を記述してください
 		ENDIF
+	CASE 110
+		$カテゴリLOOP
+		DRAWLINE
+		PRINTL 服のカテゴリを設定してください。
+		PRINTL ※カテゴリによって、イベントやお祭りなどで服が自動で利用されることがあります。
+		PRINTL ※カテゴリを追加したい時は、ERB\通常衣装関連\服カテゴリ登録.ERH に追記してください。
+		DRAWLINE
+		FOR LOCAL, 0, VARSIZE("服カテゴリ")
+			IF GETBIT(服カテゴリ設定保存, LOCAL)
+				SETCOLOR カラーパレット("黄")
+				PRINTBUTTON @"[{LOCAL}] %服カテゴリ:LOCAL%", LOCAL
+				RESETCOLOR
+				PRINTL
+			ELSE
+				PRINTBUTTON @"[{LOCAL}] %服カテゴリ:LOCAL%", LOCAL
+				PRINTL
+			ENDIF
+		NEXT
+		PRINTL
+		PRINTBUTTON @"[999] 戻る", 999
+		PRINTL
+		BINPUT
+		SELECTCASE RESULT
+			CASE 999
+				IF 服カテゴリ設定保存 == 0
+					PRINTW 服カテゴリを「なし」に変更しました。
+				ELSE
+					PRINT 服カテゴリを
+					FOR LOCAL, 0, VARSIZE("服カテゴリ")
+						IF GETBIT(服カテゴリ設定保存, LOCAL)
+							PRINTFORM 「%服カテゴリ:LOCAL%」
+						ENDIF
+					NEXT
+					PRINTW に変更しました。
+				ENDIF
+				RESTART
+			CASEELSE
+				INVERTBIT 服カテゴリ設定保存, RESULT
+		ENDSELECT
+		GOTO カテゴリLOOP
 	CASE 102
 		DRAWLINE
 		PRINTL 服の入手手段を設定してください。
@@ -373,6 +415,25 @@ SELECTCASE RESULT
 			PRINTL RESULTS:2 = %販売分類%
 			HTML_PRINT "<br>"
 			PRINTL RETURN 販売価格
+			HTML_PRINT "<br>"
+		ENDIF
+		IF 服カテゴリ設定保存 != 0
+			PRINTFORML @CLOTHES_衣装属性_%服名保存%()
+			PRINTL ;衣装属性を設定
+			PRINTL ;属性に応じて特定のタイミングで自動的に選出されるようになる
+			PRINTL ;複数設定する場合、「ハロウィン_クリスマス」のようにセットする
+			HTML_PRINT "<br>"
+			PRINT TSTR:衣装属性受け渡し = 
+			LOCAL:1 = 0
+			FOR LOCAL, 0, VARSIZE("服カテゴリ")
+				IF GETBIT(服カテゴリ設定保存, LOCAL)
+					SIF LOCAL:1
+						PRINT _
+					PRINTFORM %服カテゴリ:LOCAL%
+					LOCAL:1 ++
+				ENDIF
+			NEXT
+			HTML_PRINT "<br>"
 			HTML_PRINT "<br>"
 		ENDIF
 		PRINTFORML @CLOTHES_CHANGE_%服名保存%(対象キャラ)
