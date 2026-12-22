@@ -13,7 +13,9 @@
 #DIM 合致フラグ
 #DIM スキップフラグ
 #DIM ソート順
-#DIM 口上ファイル数
+#DIM 口上ありフラグ
+#DIM 日常口上フラグ
+#DIM エロ口上フラグ
 #DIM 解説存在フラグ
 #DIM アビ奥義関数
 #DIMS 弱点フィルタマッチ配列, 50
@@ -129,15 +131,29 @@ FOR 配列番号, 0, CHARANUM
 			SIF STRCOUNT(キャラ一覧フィルタ:妊娠, @"妊娠フラグ：妊娠していない") && !TALENT:対象キャラ:妊娠
 				CONTINUE
 		ENDIF
+		IF キャラ一覧フィルタ:口上 != "" || キャラ一覧フィルタ:日常口上 != "" || キャラ一覧フィルタ:エロ口上 != ""
+			;口上の有無はファイル名ではなく関数の存在で判定する
+			;（ファイル名の命名は口上作者ごとに揺れが大きく、ENUMFILESでは漏れが多いため）
+			口上ありフラグ = 口上種別判定(対象キャラ, "口上")
+			日常口上フラグ = 口上種別判定(対象キャラ, "日常")
+			エロ口上フラグ = 口上種別判定(対象キャラ, "エロ")
+		ENDIF
 		IF キャラ一覧フィルタ:口上 != ""
-			IF CSTR:対象キャラ:口上切り替えキー != ""
-				口上ファイル数 = ENUMFILES(@"ERB/口上_キャラ個別ERB/{NO:(対象キャラ)}_%CSVCALLNAME(NO:対象キャラ)%_%CSTR:対象キャラ:口上切り替えキー%", "口上_*.ERB", 1)
-			ELSE
-				口上ファイル数 = ENUMFILES(@"ERB/口上_キャラ個別ERB/{NO:(対象キャラ)}_%CSVCALLNAME(NO:対象キャラ)%", "口上_*.ERB", 1)
-			ENDIF
-			SIF STRCOUNT(キャラ一覧フィルタ:口上, @"口上：口上あり") && 口上ファイル数 > 0
+			SIF STRCOUNT(キャラ一覧フィルタ:口上, @"口上：口上あり") && 口上ありフラグ > 0
 				CONTINUE
-			SIF STRCOUNT(キャラ一覧フィルタ:口上, @"口上：口上なし") && 口上ファイル数 < 1
+			SIF STRCOUNT(キャラ一覧フィルタ:口上, @"口上：口上なし") && 口上ありフラグ < 1
+				CONTINUE
+		ENDIF
+		IF キャラ一覧フィルタ:日常口上 != ""
+			SIF STRCOUNT(キャラ一覧フィルタ:日常口上, @"日常口上：日常口上あり") && 日常口上フラグ > 0
+				CONTINUE
+			SIF STRCOUNT(キャラ一覧フィルタ:日常口上, @"日常口上：日常口上なし") && 日常口上フラグ < 1
+				CONTINUE
+		ENDIF
+		IF キャラ一覧フィルタ:エロ口上 != ""
+			SIF STRCOUNT(キャラ一覧フィルタ:エロ口上, @"エロ口上：エロ口上あり") && エロ口上フラグ > 0
+				CONTINUE
+			SIF STRCOUNT(キャラ一覧フィルタ:エロ口上, @"エロ口上：エロ口上なし") && エロ口上フラグ < 1
 				CONTINUE
 		ENDIF
 		IF キャラ一覧フィルタ:解説 != ""
@@ -352,6 +368,113 @@ PRINTL フィルタ処理進行度……100%
 最大表示数 = 候補人数
 REDRAW REDRAW_TEMP
 RETURN 候補人数
+
+;---------------------------------------------------------
+;口上種別判定
+;種別："日常"＝日常口上あり／"エロ"＝エロ口上あり／"口上"＝いずれかの口上あり
+;ファイル名ではなく、口上関数の存在（EXISTFUNCTION）で判定する
+;---------------------------------------------------------
+@口上種別判定(対象キャラ, 種別)
+#FUNCTION
+#DIM 対象キャラ
+#DIMS 種別
+#DIMS 候補リスト, 60
+#DIM 候補数
+#DIM 候補番号
+
+SELECTCASE 種別
+	CASE "日常"
+		;通常モードの日常系コマンド番号の口上が1つでもあれば日常口上あり
+		;（セクハラ飲み会と番号が重なる311・320番台の一部は日常側には含めない）
+		VARSET 候補リスト
+		SPLIT "300,301,302,303,304,305,313,314,351,353,354,355,356,402,404,405,414,600,602,603,604,605", ",", 候補リスト
+		候補数 = RESULT
+		FOR 候補番号, 0, 候補数
+			SIF EXISTFUNCTION(@"KOJO_COM_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_%候補リスト:候補番号%")
+				RETURNF 1
+		NEXT
+		RETURNF 0
+	CASE "エロ"
+		;うふふ系コマンド番号（対象側）
+		VARSET 候補リスト
+		SPLIT "0,1,3,4,5,6,7,8,10,11,12,13,20,21,22,24,40,41,60,80,81,82,83,85,92,200,201,202,203,204,205,206,207,208,209,210,311,320,9_1,306_1", ",", 候補リスト
+		候補数 = RESULT
+		FOR 候補番号, 0, 候補数
+			SIF EXISTFUNCTION(@"KOJO_COM_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_%候補リスト:候補番号%")
+				RETURNF 1
+		NEXT
+		;うふふ系コマンド番号（実行側）
+		VARSET 候補リスト
+		SPLIT "0,1,3,4,5,6,7,8,11,21,40,41,80,81,83,85,200,201,202,203,204,205,206,207,208,209", ",", 候補リスト
+		候補数 = RESULT
+		FOR 候補番号, 0, 候補数
+			SIF EXISTFUNCTION(@"KOJO_COMPLAYER_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_%候補リスト:候補番号%")
+				RETURNF 1
+		NEXT
+		;むりやりうふふ
+		VARSET 候補リスト
+		SPLIT "0,1,2,3,4,5,6,7,8,9,10,11,12", ",", 候補リスト
+		候補数 = RESULT
+		FOR 候補番号, 0, 候補数
+			SIF EXISTFUNCTION(@"KOJO_RAPE_COM_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_%候補リスト:候補番号%")
+				RETURNF 1
+		NEXT
+		;マッサージは1ファイルに通常／微エロ／エロが混在するため、コマンド番号で判定する
+		;エロマッサージの番号は21～34と51～54（本体の@MASSAGE_COMTYPE_番号の分類どおり）
+		;微エロマッサージ（11～15）は本体の表示分類に合わせてエロに数えない
+		FOR 候補番号, 21, 35
+			SIF EXISTFUNCTION(@"KOJO_MASSAGE_COM_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_{候補番号}")
+				RETURNF 1
+		NEXT
+		FOR 候補番号, 51, 55
+			SIF EXISTFUNCTION(@"KOJO_MASSAGE_COM_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_{候補番号}")
+				RETURNF 1
+		NEXT
+		;絶頂／夜這い／寝取らせ／性処理業務／性癖／汎用喘ぎは専用関数で判定する
+		SIF EXISTFUNCTION(@"KOJO_ORGASM_通常絶頂_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_ORGASM_被射精_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_ORGASM_射精_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_夜這い実行時_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_夜這い失敗時_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_EVENT_寝取らせ夜這い_訪問_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_EVENT_寝取らせ夜這い_受諾_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性処理_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_手コキ処理")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性処理_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_セックス処理")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性処理_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}_フェラチオ処理")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性癖開拓_キス_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性癖開拓_膣内射精_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_性癖開拓_野外オナニー_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"汎用喘ぎ追加口上_{NO:(対象キャラ)}")
+			RETURNF 1
+		RETURNF 0
+	CASE "口上"
+		;日常／エロのどちらか、またはステータス画面・イベント・ダンジョン等の口上があれば口上あり
+		SIF 口上種別判定(対象キャラ, "日常")
+			RETURNF 1
+		SIF 口上種別判定(対象キャラ, "エロ")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"口上_ステータス画面_友情コメント_{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_EVENT_挨拶_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		SIF EXISTFUNCTION(@"KOJO_DUNGEON_仲間と会話_%CSTR:対象キャラ:口上切り替えキー%{NO:(対象キャラ)}")
+			RETURNF 1
+		RETURNF 0
+ENDSELECT
+RETURNF 0
 
 ;---------------------------------------------------------
 ;フィルタ設定画面表示
@@ -574,6 +697,38 @@ IF 表示フィルタ種類 == ""
 	PRINTBUTTON "[全て表示]", "口上：全て表示"
 	PRINT /
 	PRINTBUTTON "[全て非表示]", "口上：全て非表示"
+	PRINTL
+	PRINTL ■ 日常コマンド口上有無
+	PRINT 　 
+	SIF STRCOUNT(キャラ一覧フィルタ:日常口上, @"日常口上：日常口上あり")
+		SETCOLOR 0x666666
+	PRINTBUTTON @"[日常コマンド口上あり]", "日常口上：日常口上あり"
+	RESETCOLOR
+	PRINT  / 
+	SIF STRCOUNT(キャラ一覧フィルタ:日常口上, @"日常口上：日常口上なし")
+		SETCOLOR 0x666666
+	PRINTBUTTON @"[日常コマンド口上なし]", "日常口上：日常口上なし"
+	RESETCOLOR
+	PRINT 　　　　　
+	PRINTBUTTON "[全て表示]", "日常口上：全て表示"
+	PRINT /
+	PRINTBUTTON "[全て非表示]", "日常口上：全て非表示"
+	PRINTL
+	PRINTL ■ エロコマンド口上有無
+	PRINT 　 
+	SIF STRCOUNT(キャラ一覧フィルタ:エロ口上, @"エロ口上：エロ口上あり")
+		SETCOLOR 0x666666
+	PRINTBUTTON @"[エロコマンド口上あり]", "エロ口上：エロ口上あり"
+	RESETCOLOR
+	PRINT  / 
+	SIF STRCOUNT(キャラ一覧フィルタ:エロ口上, @"エロ口上：エロ口上なし")
+		SETCOLOR 0x666666
+	PRINTBUTTON @"[エロコマンド口上なし]", "エロ口上：エロ口上なし"
+	RESETCOLOR
+	PRINT 　　　　　
+	PRINTBUTTON "[全て表示]", "エロ口上：全て表示"
+	PRINT /
+	PRINTBUTTON "[全て非表示]", "エロ口上：全て非表示"
 	PRINTL
 	PRINTL ■ キャラ解説有無
 	PRINT 　 
@@ -823,7 +978,7 @@ IF 入力_文字 != ""
 	リスト番号 = -1
 	FOR LOCAL, 0, VARSIZE("キャラ一覧フィルタ")
 		; 未使用/未定義の項目はスキップ
-		SIF GROUPMATCH(LOCAL, 9, 16, 17)
+		SIF GROUPMATCH(LOCAL, 9)
 			CONTINUE
 		IF STRCOUNT(入力_文字, ERDNAME(キャラ一覧フィルタ, LOCAL))
 			リスト番号 = LOCAL
@@ -863,6 +1018,10 @@ IF 入力_文字 != ""
 				キャラ一覧フィルタ:タイプ = "タイプ：固有_タイプ：バランス_タイプ：攻撃_タイプ：防御_タイプ：回復_タイプ：サポート_タイプ：連撃_タイプ：回避_タイプ：奥義_"
 			CASE 13
 				キャラ一覧フィルタ:名前着色 = "名前着色：あり_名前着色：なし"
+			CASE 16
+				キャラ一覧フィルタ:日常口上 = "日常口上：日常口上あり_日常口上：日常口上なし"
+			CASE 17
+				キャラ一覧フィルタ:エロ口上 = "エロ口上：エロ口上あり_エロ口上：エロ口上なし"
 			CASE 18
 				キャラ一覧フィルタ:固有アビ奥義 = "固有アビ奥義：あり_固有アビ奥義：なし_"
 			CASE 19
