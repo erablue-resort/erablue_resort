@@ -22,6 +22,9 @@ ELSEIF 所属番号 == 14
 ELSEIF 所属番号 == 15
 	;ゲスト
 	移動ルーチン:対象キャラ:ルーチンID = 外出先_201_カメオ
+ELSEIF 所属番号 == 16
+	;シャーレ
+	移動ルーチン:対象キャラ:ルーチンID = 外出先_201_シャーレ
 ELSE
 	移動ルーチン:対象キャラ:ルーチンID = 外出先_201_路地
 ENDIF
@@ -42,6 +45,8 @@ ELSEIF 所属番号 == 13
 	CALL 外出先_201_連邦生徒会目的地設定(対象キャラ)
 ELSEIF 所属番号 == 15
 	CALL 外出先_201_カメオ目的地設定(対象キャラ)
+ELSEIF 所属番号 == 16
+	CALL 外出先_201_シャーレ目的地設定(対象キャラ)
 ELSE
 	CALL 外出先_201_路地目的地設定(対象キャラ)
 ENDIF
@@ -71,6 +76,9 @@ ELSEIF 所属番号 == 15
 	ELSE
 		RESULT:1 = 1
 	ENDIF
+ELSEIF 所属番号 == 16
+	;シャーレの宿舎
+	RESULT:1 = 1003
 ELSE
 	RESULT:1 = -1
 ENDIF
@@ -195,6 +203,12 @@ IF 学校番号 == 7
 	IF TIME < 420 || TIME >= 1260
 		;夜は学園の学生寮
 		目的場所 = 1709
+	ELSEIF TIME >= 1140 && TIME < 1200
+		;入浴前：SRT跡地の更衣室、またはシャーレの女子更衣室
+		目的場所 = RAND:2 ? 1706 # 1006
+	ELSEIF TIME >= 1200 && TIME < 1260
+		;入浴：SRT跡地の浴室、またはシャーレの浴室
+		目的場所 = RAND:2 ? 1708 # 1004
 	ELSE
 		選択 = RAND:10
 		IF 選択 <= 3
@@ -263,53 +277,414 @@ ENDIF
 運動場部屋 = キヴォトス_学院運動場部屋番号取得(学校番号)
 
 ;通常の学院
-;01メイン施設 02教室 03食堂 04トイレ 06更衣室 08浴室 09学生寮/宿舎 10運動場 11プール 12図書館
+;01メイン施設 02教室 03食堂 04トイレ 06更衣室 08浴室 09学生寮/宿舎
+;10運動場 11プール 12図書館 13～:各学院の特色施設
 IF TIME < 420
 	;深夜～早朝：学生寮
 	目的部屋 = 9
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSEIF TIME < 480
 	;朝食：食堂
 	目的部屋 = 3
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSEIF TIME < 720
-	;午前：教室
-	目的部屋 = 教室部屋
+	;午前：個別優先（執務・巡回・寄り道など）→ 教室中心、時々学院内の公開・特色施設
+	目的場所 = キヴォトス_個別目的地抽選(キャラ番号, 学校番号)
+	IF 目的場所 <= 0
+		IF RAND:100 < 65
+			目的部屋 = 教室部屋
+		ELSE
+			目的部屋 = キヴォトス_学院公開部屋ランダム取得(学校番号)
+		ENDIF
+		目的場所 = (10 + 学校番号) * 100 + 目的部屋
+	ENDIF
 ELSEIF TIME < 780
 	;昼食：食堂
 	目的部屋 = 3
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSEIF TIME < 960
-	;午後：教室
-	目的部屋 = 教室部屋
+	;午後：個別優先 → 教室中心、時々学院内の公開・特色施設
+	目的場所 = キヴォトス_個別目的地抽選(キャラ番号, 学校番号)
+	IF 目的場所 <= 0
+		IF RAND:100 < 60
+			目的部屋 = 教室部屋
+		ELSE
+			目的部屋 = キヴォトス_学院公開部屋ランダム取得(学校番号)
+		ENDIF
+		目的場所 = (10 + 学校番号) * 100 + 目的部屋
+	ENDIF
 ELSEIF TIME < 1080
-	;放課後：メイン施設・教室・運動場・プール・図書館
-	選択 = RAND:5
-	IF 選択 == 0
-		目的部屋 = 1
-	ELSEIF 選択 == 1
-		目的部屋 = 教室部屋
-	ELSEIF 選択 == 2
-		目的部屋 = 運動場部屋
-	ELSEIF 選択 == 3
-		目的部屋 = 11
+	;放課後：プールや運動場からの移動時は一定確率で更衣室へ、それ以外は個別優先→学院内公開・特色施設
+	IF GROUPMATCH(CFLAG:キャラ番号:現在位置 % 100, 11, 運動場部屋) && RAND:100 < 35
+		目的場所 = (10 + 学校番号) * 100 + 6
 	ELSE
-		目的部屋 = 12
+		目的場所 = キヴォトス_個別目的地抽選(キャラ番号, 学校番号)
+		IF 目的場所 <= 0
+			目的部屋 = キヴォトス_学院公開部屋ランダム取得(学校番号)
+			目的場所 = (10 + 学校番号) * 100 + 目的部屋
+		ENDIF
 	ENDIF
 ELSEIF TIME < 1140
 	;夕食：食堂
 	目的部屋 = 3
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSEIF TIME < 1200
 	;入浴前：更衣室
 	目的部屋 = 6
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSEIF TIME < 1260
 	;入浴：浴室
 	目的部屋 = 8
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ELSE
 	;消灯前：学生寮
 	目的部屋 = 9
+	目的場所 = (10 + 学校番号) * 100 + 目的部屋
 ENDIF
 
-目的場所 = (10 + 学校番号) * 100 + 目的部屋
 スケジュール状態:キャラ番号:目的マップ = 201
 スケジュール状態:キャラ番号:目的地 = 目的場所
+
+;-----------------------------------------------------------
+;通常学院の公開・特色施設（トイレ・更衣室・浴室・寮・食堂を除く）からランダムに部屋番号を取得
+;-----------------------------------------------------------
+@キヴォトス_学院公開部屋ランダム取得(学校番号)
+#FUNCTION
+#DIM 学校番号
+#DIM 最大部屋
+#DIM 候補, 32
+#DIM 候補数
+
+最大部屋 = キヴォトス_学院最大部屋番号取得(学校番号)
+候補数 = 0
+FOR LOCAL, 1, 最大部屋 + 1
+	SIF !キヴォトス_学院部屋が有効(学校番号, LOCAL)
+		CONTINUE
+	;食堂(3)・トイレ(4)・更衣室(6)・浴室(8)・学生寮(9)は除く
+	SIF GROUPMATCH(LOCAL, 3, 4, 6, 8, 9)
+		CONTINUE
+	候補:候補数 = LOCAL
+	候補数++
+NEXT
+
+SIF 候補数 <= 0
+	RETURNF 1
+RETURNF 候補:(RAND:候補数)
+
+;-----------------------------------------------------------
+;部活・固有素質ベースの目的地優先抽選（日中・放課後用）
+;該当しない場合や抽選に漏れた場合は 0 を返し、通常の学院ルーチンに委ねる
+;-----------------------------------------------------------
+@キヴォトス_個別目的地抽選(キャラ番号, 学校番号)
+#FUNCTION
+#DIM キャラ番号
+#DIM 学校番号
+
+;--- キャラ固有の特殊な行動 ---
+;阿慈谷ヒフミ：たまに中央区の裏路地や中央通りにも現れる
+IF NO:キャラ番号 == 3185
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 6
+			CASE 1
+				RETURNF 5
+			CASEELSE
+				RETURNF 1215
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;七囚人（ワカモ等）：シャーレ・中央区裏路地・所属学院の高台などに出没しやすい
+IF 固有素質チェック(キャラ番号, "七囚人")
+	IF RAND:100 < 50
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1001
+			CASE 1
+				RETURNF 6
+			CASEELSE
+				RETURNF 1418
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;--- ゲヘナ学園 ---
+IF 固有素質チェック(キャラ番号, "風紀委員会")
+	SIF RAND:100 < 55
+		RETURNF RAND:100 < 75 ? 1317 # 1316
+ELSEIF 固有素質チェック(キャラ番号, "便利屋68")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1318
+			CASE 1
+				RETURNF 6
+			CASEELSE
+				RETURNF 5
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "万魔殿")
+	IF RAND:100 < 50
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1301
+			CASE 1
+				RETURNF 1315
+			CASEELSE
+				RETURNF 1314
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "美食研究会", "給食部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1303
+			CASE 1
+				RETURNF 1416
+			CASEELSE
+				RETURNF 2013
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "温泉開発部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1308
+			CASE 1
+				RETURNF 1314
+			CASEELSE
+				RETURNF 1318
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "救急医学部", "キラキラ部")
+	SIF RAND:100 < 40
+		RETURNF RAND:2 ? 1313 # 1316
+ENDIF
+
+;--- ミレニアムサイエンススクール ---
+IF 固有素質チェック(キャラ番号, "セミナー")
+	SIF RAND:100 < 50
+		RETURNF RAND:100 < 70 ? 1101 # 1116
+ELSEIF 固有素質チェック(キャラ番号, "ゲーム開発部", "エンジニア部", "特異現象捜査部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1115
+			CASE 1
+				RETURNF 1116
+			CASEELSE
+				RETURNF 1114
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "ヴェリタス")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 1116 # 1117
+ELSEIF 固有素質チェック(キャラ番号, "Ｃ＆Ｃ")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1118
+			CASE 1
+				RETURNF 1101
+			CASEELSE
+				RETURNF 1113
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "トレーニング部", "野球部")
+	SIF RAND:100 < 50
+		RETURNF RAND:100 < 75 ? 1118 # 1111
+ENDIF
+
+;--- トリニティ総合学園 ---
+IF 固有素質チェック(キャラ番号, "ティーパーティー")
+	IF RAND:100 < 50
+		SELECTCASE RAND:4
+			CASE 0, 1
+				RETURNF 1201
+			CASE 2
+				RETURNF 1213
+			CASEELSE
+				RETURNF 1218
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "シスターフッド")
+	SIF RAND:100 < 50
+		RETURNF 1213
+ELSEIF 固有素質チェック(キャラ番号, "正義実現委員会", "トリニティ自警団")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1214
+			CASE 1
+				RETURNF 1215
+			CASEELSE
+				RETURNF 1201
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "救護騎士団")
+	SIF RAND:100 < 45
+		RETURNF RAND:2 ? 1214 # 1215
+ELSEIF 固有素質チェック(キャラ番号, "図書委員会")
+	SIF RAND:100 < 55
+		RETURNF RAND:2 ? 1219 # 1212
+ELSEIF 固有素質チェック(キャラ番号, "放課後スイーツ部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1203
+			CASE 1
+				RETURNF 1214
+			CASEELSE
+				RETURNF 5
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "補習授業部")
+	IF RAND:100 < 35
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1215
+			CASE 1
+				RETURNF 1212
+			CASEELSE
+				RETURNF 1219
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;--- 百鬼夜行連合学院 ---
+IF 固有素質チェック(キャラ番号, "陰陽部")
+	IF RAND:100 < 50
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1401
+			CASE 1
+				RETURNF 1414
+			CASEELSE
+				RETURNF 1415
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "お祭り運営委員会")
+	IF RAND:100 < 50
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1413
+			CASE 1
+				RETURNF 1416
+			CASEELSE
+				RETURNF 1414
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "百花繚乱紛争調停委員会")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1418
+			CASE 1
+				RETURNF 1415
+			CASEELSE
+				RETURNF 1417
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "忍術研究部", "修行部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1415
+			CASE 1
+				RETURNF 1416
+			CASEELSE
+				RETURNF 1418
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;--- アビドス高等学校 ---
+IF 固有素質チェック(キャラ番号, "対策委員会")
+	IF RAND:100 < 40
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 1501
+			CASE 1
+				RETURNF 1513
+			CASEELSE
+				RETURNF 1001
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;--- レッドウィンター連邦学園 ---
+IF 固有素質チェック(キャラ番号, "レッドウィンター事務局", "保安委員会")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 1801 # 1813
+ELSEIF 固有素質チェック(キャラ番号, "知識解放戦線", "出版部")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 1812 # 1815
+ELSEIF 固有素質チェック(キャラ番号, "227号特別クラス", "工務部")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 1814 # 1813
+ENDIF
+
+;--- ヴァルキューレ警察学校 ---
+IF 固有素質チェック(キャラ番号, "公安局", "生活安全局")
+	IF RAND:100 < 50
+		SELECTCASE RAND:4
+			CASE 0
+				RETURNF 1901
+			CASE 1
+				RETURNF 5
+			CASE 2
+				RETURNF 6
+			CASEELSE
+				RETURNF 1001
+		ENDSELECT
+	ENDIF
+ENDIF
+
+;--- 山海経高級中学校 ---
+IF 固有素質チェック(キャラ番号, "玄龍門")
+	IF RAND:100 < 55
+		SELECTCASE RAND:4
+			CASE 0, 1
+				RETURNF 2001
+			CASE 2
+				RETURNF 2016
+			CASEELSE
+				RETURNF 2017
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "梅花園")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 2014 # 2018
+ELSEIF 固有素質チェック(キャラ番号, "玄武商会")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 2013 # 2019
+ELSEIF 固有素質チェック(キャラ番号, "錬丹術研究会")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 2015 # 2016
+ENDIF
+
+;--- ワイルドハント芸術学院 ---
+IF 固有素質チェック(キャラ番号, "芸術評議会", "特殊交易部")
+	IF RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				RETURNF 2101
+			CASE 1
+				RETURNF 2115
+			CASEELSE
+				RETURNF 2117
+		ENDSELECT
+	ENDIF
+ELSEIF 固有素質チェック(キャラ番号, "オカルト研究会")
+	SIF RAND:100 < 50
+		RETURNF RAND:2 ? 2116 # 2113
+ELSEIF 固有素質チェック(キャラ番号, "183号特別クラス")
+	SIF RAND:100 < 45
+		RETURNF RAND:2 ? 2102 # 2117
+ENDIF
+
+RETURNF 0
 
 ;-----------------------------------------------------------
 ;連邦生徒会用ルーチン
@@ -401,23 +776,30 @@ ELSEIF TIME < 1080
 	ELSE
 		目的場所 = 9
 	ENDIF
-ELSEIF TIME < 1200
-	;夕方：中央広場・中央通り・本部施設
-	選択 = RAND:5
-	IF 選択 == 0
-		目的場所 = 1
-	ELSEIF 選択 == 1
-		目的場所 = 5
-	ELSEIF 選択 == 2
-		目的場所 = 7
-	ELSEIF 選択 == 3
-		目的場所 = 8
+ELSEIF TIME < 1140
+	;夕方：中央広場・中央通り・本部施設（運動場・プール後は更衣室へ寄ることも）
+	IF GROUPMATCH(CFLAG:キャラ番号:現在位置, 7, 8) && RAND:100 < 35
+		目的場所 = 1006
 	ELSE
-		目的場所 = 9
+		選択 = RAND:5
+		IF 選択 == 0
+			目的場所 = 1
+		ELSEIF 選択 == 1
+			目的場所 = 5
+		ELSEIF 選択 == 2
+			目的場所 = 7
+		ELSEIF 選択 == 3
+			目的場所 = 8
+		ELSE
+			目的場所 = 9
+		ENDIF
 	ENDIF
+ELSEIF TIME < 1200
+	;入浴前：シャーレ・女子更衣室
+	目的場所 = 1006
 ELSE
-	;夜：本部
-	目的場所 = 2
+	;入浴：シャーレ・浴室
+	目的場所 = 1004
 ENDIF
 
 スケジュール状態:キャラ番号:目的マップ = 201
@@ -499,8 +881,19 @@ ELSEIF TIME < 600
 	;朝：中央通り
 	目的場所 = 5
 ELSEIF TIME < 960
-	;日中：中央通りか路地裏
-	目的場所 = RAND:2 ? 5 # 6
+	;日中：アリウス分校は公園やシャーレへ姿を見せることもある
+	IF 固有素質チェック(キャラ番号, "アリウス分校") && RAND:100 < 45
+		SELECTCASE RAND:3
+			CASE 0
+				目的場所 = 2301 + RAND:4
+			CASE 1
+				目的場所 = 1001
+			CASEELSE
+				目的場所 = 6
+		ENDSELECT
+	ELSE
+		目的場所 = RAND:2 ? 5 # 6
+	ENDIF
 ELSEIF TIME < 1200
 	;夕方：中央広場か中央通り
 	目的場所 = RAND:2 ? 1 # 5
@@ -648,3 +1041,130 @@ NEXT
 
 抽選番号 = RAND:候補数
 RETURNF 候補:抽選番号
+
+;-----------------------------------------------------------
+;シャーレ所属（アロナなど）用ルーチン
+;-----------------------------------------------------------
+@MOVE_ROUTINE_外出先_201_シャーレ(キャラ番号, ARGS)
+#DIM キャラ番号
+#DIM 時間計算
+
+SELECTCASE ARGS
+	CASE "参加判定"
+		RETURN 1
+
+	CASE "起床時刻"
+		時間計算 = 450 - (TALENT:キャラ番号:早起き * 30)
+		RETURN 時間計算
+
+	CASE "就寝時刻"
+		時間計算 = 1320 - (TALENT:キャラ番号:早寝 * 60)
+		RETURN 時間計算
+
+	CASE "就寝場所"
+		RESULT:1 = 201
+		RESULT:2 = 1003
+		RETURN 1
+
+	CASE "初期位置"
+		CFLAG:キャラ番号:現在位置 = 1001
+		CFLAG:キャラ番号:現在マップ種別 = 201
+ENDSELECT
+
+@ROUTINE_SCHEDULE_外出先_201_シャーレ(キャラ番号)
+#DIM キャラ番号
+#DIM スケジュール番号
+
+CALL RESET_SCHEDULE(キャラ番号)
+スケジュール番号 = 0
+
+CALL SET_SCHEDULE(キャラ番号, スケジュール番号, 0, "外出先_201_シャーレ")
+スケジュール番号++
+
+@SCHEDULE_外出先_201_シャーレ(キャラ番号, 小分類, 処理内容)
+#DIM キャラ番号
+#DIMS 小分類
+#DIMS 処理内容
+
+SELECTCASE 処理内容
+	CASE "開始処理"
+		TCVAR:キャラ番号:移動ルーチンインターバル時間 = 0
+		CALL 外出先_201_シャーレ目的地設定(キャラ番号)
+		RETURN 1
+	CASE "経過処理"
+		IF スケジュール状態:キャラ番号:目的地 == 0
+			TCVAR:キャラ番号:移動ルーチンインターバル時間 = 0
+		ENDIF
+		SIF TCVAR:キャラ番号:移動ルーチンインターバル時間 > 0
+			RETURN
+		CALL 外出先_201_シャーレ目的地設定(キャラ番号)
+		TCVAR:キャラ番号:移動ルーチンインターバル時間 = RAND(45, 90)
+	CASE "終了処理"
+		TCVAR:キャラ番号:移動ルーチンインターバル時間 = 0
+		RETURN 1
+ENDSELECT
+
+@外出先_201_シャーレ目的地設定(キャラ番号)
+#DIM キャラ番号
+#DIM 目的場所
+#DIM 選択
+#DIM 訪問学校
+#DIM 訪問部屋
+
+IF TIME < 420 || TIME >= 1260
+	;深夜～早朝：シャーレ・宿舎
+	目的場所 = 1003
+ELSEIF TIME >= 1140 && TIME < 1200
+	;入浴前：性別に応じてシャーレの更衣室を使用
+	IF TALENT:キャラ番号:性別 == 2
+		目的場所 = 1005
+	ELSE
+		目的場所 = 1006
+	ENDIF
+ELSEIF TIME >= 1200
+	;入浴：シャーレ・浴室
+	目的場所 = 1004
+ELSEIF NO:キャラ番号 == 3900
+	;せんせい（Chara3900）：基本はシャーレ中心、時々各学院の公開施設や中央区へ出張する
+	選択 = RAND:100
+	IF 選択 < 55
+		;シャーレ・オフィス
+		目的場所 = 1001
+	ELSEIF 選択 < 90
+		;他の学院へ訪問（公開施設・特色施設から抽選）
+		訪問学校 = RAND(1, 13)
+		IF 訪問学校 == 6 || 訪問学校 == 12
+			;ハイランダー（大広間）・オデッセイ（甲板）
+			目的場所 = (10 + 訪問学校) * 100 + 4
+		ELSE
+			訪問部屋 = キヴォトス_学院公開部屋ランダム取得(訪問学校)
+			目的場所 = (10 + 訪問学校) * 100 + 訪問部屋
+		ENDIF
+	ELSE
+		;中央区（中央広場・連邦生徒会本部・中央通り）
+		SELECTCASE RAND:3
+			CASE 0
+				目的場所 = 1
+			CASE 1
+				目的場所 = 2
+			CASEELSE
+				目的場所 = 5
+		ENDSELECT
+	ENDIF
+ELSEIF TIME < 1080
+	;日中（アロナなど）：シャーレ・オフィス中心、時々中央広場・公園
+	選択 = RAND:5
+	IF 選択 <= 2
+		目的場所 = 1001
+	ELSEIF 選択 == 3
+		目的場所 = 1
+	ELSE
+		目的場所 = 2302
+	ENDIF
+ELSE
+	;夕方（アロナなど）：シャーレ・オフィスか中央通り
+	目的場所 = RAND:2 ? 1001 # 5
+ENDIF
+
+スケジュール状態:キャラ番号:目的マップ = 201
+スケジュール状態:キャラ番号:目的地 = 目的場所
