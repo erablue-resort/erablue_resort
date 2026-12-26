@@ -129,13 +129,15 @@ LoRA「dmd2_sdxl_4step_lora」を使ってみましょう。
 `playboy bunny, `
 ### 逆バニー
 `reverse bunnysuit, `
+### 逆逆バニー
+`playboy bunny, nipple cutout, nipple heart cutout, nipples, pussy cutout, pussy heart cutout, pussy, fishnet tights, `
 ### メイド服
 `maid, maid headdress, blouse, `
 ### ミニメイド服
 `maid, maid headdress, miniskirt, cleavage, `
 ### ナース服
 `nurse, nurse cap, white pantyhose, `  
-万が一があるとややこしいので`red cross`（赤十字）はネガティブプロンプトに入れるか手作業で消すことを推奨
+万が一があるとややこしいので赤十字`red cross`はネガティブプロンプトに入れるか手作業で消すことを推奨
 ### ミニスカサンタ
 `santa costume, miniskirt, santa hat, `
 ### 喫茶店従業員服
@@ -150,6 +152,9 @@ LoRA「dmd2_sdxl_4step_lora」を使ってみましょう。
 `miko, `
 ### セクシー巫女服
 `nontraditional miko, japanese clothes, red back bow, white kimono, crop top, bare shoulders, detached sleeves, wide sleeves, long sleeves, navel, sash, hakama skirt, hakama short skirt, red hakama, red skirt, pleated skirt, miniskirt, microskirt, garter straps, thighs, thighhigh, white thighhighs, {sideboob, cleavage|clothes between breasts, ofuda on nipples}, {ofuda on pussy}, `
+### スーパーセクシー巫女服
+`nontraditional miko, miko clothes, shrug miko clothes, wide sleeves, nipples, midriff, navel, red hakama, hakama skirt, microskirt, lowleg skirt, pussy, white thighhighs, `  
+`bare pussy, `で思った通りの袴の位置にならないことが多いがご愛嬌ということで！いいプロンプトがあれば教えてほしいです！改定案をAIプロンプト談議で待っております！
 ### 蠱惑の舞姫
 `harem outfit, arabian costume, mouth veil, covered mouth, harem pants, crotchless pants, puffy sleeves, see-through clothes, breast curtains, pelvic curtain, highleg panties, toeless legwear, `
 ### リゾート警備制服
@@ -165,9 +170,6 @@ LoRA「dmd2_sdxl_4step_lora」を使ってみましょう。
 `{crew neck t-shirtなどの動きやすそうな服}, {denimなどの好きな素材} oversized overalls, long length overalls, `
 ### 裸ミニスカオーバーオール
 `{denimなどの好きな素材} overalls, super micro skirt overalls, naked overalls, `
-### スーパーセクシー巫女服
-`nontraditional miko, miko clothes, shrug miko clothes, wide sleeves, nipples, midriff, navel, red hakama, hakama skirt, microskirt, lowleg skirt, pussy, white thighhighs, `  
-`bare pussy, `で思った通りの袴の位置にならないことが多いがご愛嬌ということで！いいプロンプトがあれば教えてほしいです！改定案をAIプロンプト談議で待っております！
 ### ディアンドル
 `dirndl, `
 ### 破廉恥麦酒祭従業員制服
@@ -272,3 +274,4 @@ https://civitai.red/models/1809818/elegg-boom-and-shock-goddess-of-victory-nikke
 | 2026/10/22 | マークダウン版の作成 | 774san |
 | 2026/11/01 | `（顔｜短冊）妊娠（衣装名）を作りたい場合`の追加<br>`存在するが表示される機会のない衣装`の追加<br>衣装グループ`お祭り衣装`の作成<br>`リゾート従業員制服の上・下衣装プロンプトの折畳化`<br>`選択式のプロンプトの注意点の明記`<br>`祭り法被`、`淫習祭乃法被`、`サンバ衣装`、`エロティコ・ド・サンバ`、`仮面舞踏祭衣装`、`ゴールデンマイクロビキニ`、`ディアンドル`、`ブーム・アンド・ショック`のプロンプト追加 | 774san |
 | 2026/11/17 | `ビニール水着`、`ビニールパレオ`、`ビニールマイクロビキニ`、`ビニールスリングショット`のプロンプト追加 | 774san |
+| 2026/12/26 | `逆逆バニー`のプロンプト追加 | 774san |

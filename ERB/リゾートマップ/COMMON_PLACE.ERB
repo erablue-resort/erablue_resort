@@ -138,6 +138,19 @@ SELECTCASE ARG:1
 	CASE 2
 		SIF ARG >= 1000
 			RETURNF 1
+	CASE 201
+		;キヴォトスの学生寮・宿舎・宿直室
+		;連邦生徒会宿直室 / シャーレ・宿舎
+		SIF GROUPMATCH(ARG, 4, 1003)
+			RETURNF 1
+		;通常の学院：学生寮・宿舎（下二桁09）
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && (ARG % 100) == 9
+			RETURNF 1
+		ENDIF
+		;ハイランダー鉄道学園・オデッセイ海洋高等学校：宿舎（下二桁02）
+		IF ((ARG / 100) == 16 || (ARG / 100) == 22) && (ARG % 100) == 2
+			RETURNF 1
+		ENDIF
 	CASE 999
 		RETURNF 1
 ENDSELECT
@@ -344,6 +357,11 @@ SELECTCASE 判定マップ種
 					ENDIF
 				NEXT
 		ENDSELECT
+	CASE 201
+		SIF !BEDROOM(201, 判定位置)
+			RETURNF 0
+		;誰もいない、またはその部屋にいる全員が陥落済みなら自由利用可
+		RETURNF キヴォトス部屋全員陥落チェック(判定位置)
 ENDSELECT
 
 
@@ -401,6 +419,19 @@ SELECTCASE ARG:1
 			CASE 5, 6
 				RETURNF 1
 		ENDSELECT
+	CASE 201
+		;プール・運動場は遊べる施設
+		SIF SWIMROOM(201, ARG) || SPORTSROOM(201, ARG)
+			RETURNF 1
+		;中央区の通り、公園、各学院の広場・商業・文化・娯楽施設
+		SELECTCASE ARG
+			CASE 5, 2302, 2303, 2304
+				RETURNF 1
+			CASE 1114, 1214, 1217, 1218, 1314, 1316, 1413, 1414, 1415, 1416, 1417, 1418
+				RETURNF 1
+			CASE 1604, 1813, 1815, 2013, 2016, 2017, 2018, 2019, 2115, 2117, 2204
+				RETURNF 1
+		ENDSELECT
 ENDSELECT
 
 ;水着になる部屋
@@ -414,6 +445,50 @@ SELECTCASE ARG:1
 		ENDSELECT
 	CASE 3
 		RETURNF 1
+	CASE 201
+		;キヴォトスのプール
+		;連邦生徒会プール
+		SIF ARG == 8
+			RETURNF 1
+		;通常の学院：プール（下二桁11）
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && (ARG % 100) == 11
+			RETURNF 1
+		ENDIF
+ENDSELECT
+
+;運動着（体操着）になる部屋
+@SPORTSROOM(ARG:1, ARG)
+#FUNCTION
+SELECTCASE ARG:1
+	CASE 201
+		;キヴォトスの運動場・トレーニング施設・体育館
+		;連邦生徒会運動場 / ミレニアム・トレーニングセンター / アビドス体育館
+		SIF GROUPMATCH(ARG, 7, 1118, 1513)
+			RETURNF 1
+		;通常の学院：運動場（下二桁10、ミレニアム・ハイランダーを除く）
+		IF (ARG / 100) >= 12 && (ARG / 100) <= 21 && (ARG / 100) != 16 && (ARG % 100) == 10
+			RETURNF 1
+		ENDIF
+ENDSELECT
+
+;温泉エリア（湯浴み着→無ければバスローブまたは水着）
+@ONSENROOM(ARG:1, ARG)
+#FUNCTION
+SELECTCASE ARG:1
+	CASE 201
+		;キヴォトスの浴室・温泉施設（山海経・桃源郷を含む）
+		SIF BATHROOM(201, ARG) || ARG == 2019
+			RETURNF 1
+ENDSELECT
+
+;神社エリア（巫女装束）
+@SHRINEROOM(ARG:1, ARG)
+#FUNCTION
+SELECTCASE ARG:1
+	CASE 201
+		;百鬼夜行陰陽部本館 / 百鬼夜行・神木展望台
+		SIF GROUPMATCH(ARG, 1401, 1418)
+			RETURNF 1
 ENDSELECT
 
 ;厨房がある部屋
@@ -434,6 +509,13 @@ SELECTCASE ARG:1
 			CASE 3
 				RETURNF 1
 		ENDSELECT
+	CASE 201
+		;各学院の食堂（ハイランダー・オデッセイを除く）・玄武商会
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && (ARG % 100) == 3
+			RETURNF 1
+		ENDIF
+		SIF ARG == 2013
+			RETURNF 1
 ENDSELECT
 
 ;見通しがいい場所
@@ -459,6 +541,22 @@ SELECTCASE ARG:1
 			CASE 5, 6
 				RETURNF 2
 		ENDSELECT
+	CASE 201
+		;屋外の広場・公園・運動場・プール・庭園・街区・甲板
+		SIF GROUPMATCH(ARG, 1, 5, 7, 8, 2301, 2302, 2303, 2304)
+			RETURNF 2
+		SIF GROUPMATCH(ARG, 1113, 1214, 1314, 1316, 1413, 1415, 1416, 1418, 1813, 1815, 2016, 2017, 2018, 2117, 2204)
+			RETURNF 2
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && GROUPMATCH(ARG % 100, 10, 11)
+			SIF !(ARG == 1110)
+				RETURNF 2
+		ENDIF
+		;室内だが人目の多い広い施設（本館・食堂・図書館・体育館・大聖堂・美術館など）
+		SIF GROUPMATCH(ARG, 2, 9, 1114, 1118, 1213, 1217, 1218, 1414, 1417, 1513, 1604, 2013, 2019, 2113, 2115)
+			RETURNF 1
+		IF (ARG / 100) >= 11 && (ARG / 100) <= 21 && (ARG / 100) != 16 && GROUPMATCH(ARG % 100, 1, 3, 12)
+			RETURNF 1
+		ENDIF
 ENDSELECT
 
 ;自室
@@ -589,6 +687,7 @@ ENDSELECT
 ;-----------------------------------------------------------
 ;入室性別制限
 ;異性施設侵入のフィールド効果が無い場合、異性の施設には入れない
+;（キヴォトスでは誰もいないor在室者全員が陥落済みなら入室可）
 ;-----------------------------------------------------------
 @入室性別制限(マップ種別, 位置)
 #FUNCTION
@@ -602,7 +701,90 @@ SIF TALENT:MASTER:性別 == 0 || TALENT:MASTER:性別 == 3
 	RETURNF 0
 
 部屋性別 = ROOM_SEX(マップ種別, 位置)
-SIF 部屋性別 && TALENT:MASTER:性別 != 部屋性別
+IF 部屋性別 && TALENT:MASTER:性別 != 部屋性別
+	SIF マップ種別 == 201 && キヴォトス部屋全員陥落チェック(位置)
+		RETURNF 0
 	RETURNF 1
+ENDIF
 
 RETURNF 0
+
+;-----------------------------------------------------------
+;キヴォトス指定部屋にいる全NPCが陥落済み（または無人）か判定
+;戻り値：1=無人または在室者全員陥落 / 0=未陥落の在室者がいる
+;-----------------------------------------------------------
+@キヴォトス部屋全員陥落チェック(判定位置)
+#FUNCTION
+#DIM 判定位置
+#DIM ループ用
+
+FOR ループ用, 1, CHARANUM
+	SIF CFLAG:ループ用:滞在期間 <= 0
+		CONTINUE
+	SIF CFLAG:ループ用:現在マップ種別 != 201 || CFLAG:ループ用:現在位置 != 判定位置
+		CONTINUE
+	SIF 追従中キャラ(ループ用)
+		CONTINUE
+	SIF 陥落チェック(ループ用) == 0
+		RETURNF 0
+NEXT
+
+RETURNF 1
+
+;-----------------------------------------------------------
+;キヴォトスの入室制限判定（学生寮・宿舎 / 更衣室 / 浴室）
+;戻り値：0=入室可 / 1=寮・宿舎（未陥落あり） / 2=女性更衣室・浴室（未陥落あり） / 3=男性更衣室（未陥落あり）
+;-----------------------------------------------------------
+@キヴォトス入室制限(位置)
+#FUNCTION
+#DIM 位置
+
+;学生寮・宿舎・宿直室：無人または在室者全員が陥落済みなら入室可
+IF BEDROOM(201, 位置)
+	SIF !キヴォトス部屋全員陥落チェック(位置)
+		RETURNF 1
+	RETURNF 0
+ENDIF
+
+;女性更衣室・浴室（共用浴室1004含む）：異性施設侵入があるか、無人or在室者全員が陥落済みなら入室可
+IF FEMALEROOM(201, 位置) || BATHROOM(201, 位置)
+	SIF フィールド展開:異性施設侵入
+		RETURNF 0
+	SIF !キヴォトス部屋全員陥落チェック(位置)
+		RETURNF 2
+	RETURNF 0
+ENDIF
+
+;男性更衣室（シャーレ1005）：男性以外で異性施設侵入が無い場合、無人or在室者全員陥落済みなら入室可
+IF MALEROOM(201, 位置)
+	SIF フィールド展開:異性施設侵入
+		RETURNF 0
+	SIF TALENT:MASTER:性別 == 2 || TALENT:MASTER:性別 == 0 || TALENT:MASTER:性別 == 3
+		RETURNF 0
+	SIF !キヴォトス部屋全員陥落チェック(位置)
+		RETURNF 3
+	RETURNF 0
+ENDIF
+
+RETURNF 0
+
+;-----------------------------------------------------------
+;キヴォトスで入室不可・追い出し時の退避先位置を取得
+;-----------------------------------------------------------
+@キヴォトス_退避先位置取得(位置)
+#FUNCTION
+#DIM 位置
+#DIM 地域番号
+
+IF 位置 < 1000
+	RETURNF 1
+ENDIF
+地域番号 = 位置 / 100
+SELECTCASE 地域番号
+	CASE 16, 22
+		;ハイランダー大広間 / オデッセイ甲板
+		RETURNF 地域番号 * 100 + 4
+	CASEELSE
+		;シャーレ・オフィス / 各学院メイン施設 / 公園入口
+		RETURNF 地域番号 * 100 + 1
+ENDSELECT

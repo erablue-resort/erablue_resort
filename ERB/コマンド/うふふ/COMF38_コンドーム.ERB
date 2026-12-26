@@ -1,0 +1,72 @@
+﻿;-------------------------------------------------
+;コンドーム
+;道具使用コマンド、レベル1
+;-------------------------------------------------
+@COMNAME38
+#FUNCTIONS
+IF TEQUIP:PLAYER:コンドーム
+	TSTR:コマンド名受渡 = コンドームを外す
+ELSE
+	TSTR:コマンド名受渡 = コンドームを装着
+ENDIF
+
+;===================================================
+;コマンドタイプ
+;===================================================
+@COMTYPE_38
+#FUNCTION
+TFLAG:コマンドタイプ受渡 = COMTYPE("道具系")
+
+@COM_TOOLTIP_38
+LOCALS = <br>■コンドーム<br>
+LOCALS += "ペニスにコンドームを装着、または外すコマンド。<br>装着中は膣内射精しても妊娠せず、避妊必須の相手にも挿入できるようになる。<br>装着中は快感がわずかに減少する。"
+LOCALS += "<br>COMタイプ：道具系<br>取得ソース：なし"
+LOCALS += "<br>固有の取得経験：道具使用経験(PLAYER)<br>"
+TSTR:ツールチップ受渡 = %LOCALS%
+
+@COM38
+IF TEQUIP:PLAYER:コンドーム
+	TEQUIP:PLAYER:コンドーム = 0
+	RFLAG:コマンド結果受渡し変数 = 0
+ELSE
+	SIF !NOITEM
+		ITEM:コンドーム -= 1
+	TEQUIP:PLAYER:コンドーム = 1
+	EXP:PLAYER:道具使用経験 ++
+	RFLAG:コマンド結果受渡し変数 = 1
+ENDIF
+RETURN 1
+
+;-------------------------------------------------
+;実行判定
+;-------------------------------------------------
+@COM_ABLE38
+;コンドーム実行判定
+SIF SAVESTR:ゲームフェイズ管理 != "通常モード"
+	RETURN 0
+;一括管理
+SIF GLOBAL_COMABLE(38)
+	RETURN RESULT
+;うふふ中のみ
+SIF !CFLAG:PLAYER:うふふ
+	RETURN 0
+;ペニスがないとダメ
+SIF !(TALENT:PLAYER:性別 & 2)
+	RETURN 0
+;挿入中は着脱できない
+SIF MODE_存在判定_プレイヤー側("Ｖ挿入系", PLAYER) || MODE_存在判定_プレイヤー側("Ａ挿入系", PLAYER)
+	RETURN 0
+;装着時はアイテム所持が必要
+SIF !TEQUIP:PLAYER:コンドーム && ITEM:コンドーム == 0 && NOITEM == 0
+	RETURN 0
+RETURN 1
+
+;-------------------------------------------------
+;実行時メッセージ
+;-------------------------------------------------
+@MESSAGE_COM38
+IF RFLAG:コマンド結果受渡し変数
+	PRINTFORML %CALLNAME:PLAYER%はペニスにコンドームを装着した。
+ELSE
+	PRINTFORML %CALLNAME:PLAYER%は装着していたコンドームを外した。
+ENDIF

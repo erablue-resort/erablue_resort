@@ -113,7 +113,11 @@ RESTART
 ;-------------------------------------------------------------------------------------------
 @SHOOT_NAME_0(対象キャラ)
 #DIM 対象キャラ
-TSTR:コマンド名受渡 = 膣内射精
+IF 対象キャラ >= 0 && RFLAG:口上用射精キャラ番号 >= 0 && RFLAG:口上用射精キャラ番号 < CHARANUM && TEQUIP:(RFLAG:口上用射精キャラ番号):コンドーム
+	TSTR:コマンド名受渡 = コンドーム内に射精
+ELSE
+	TSTR:コマンド名受渡 = 膣内射精
+ENDIF
 RETURN 1
 
 
@@ -122,6 +126,14 @@ RETURN 1
 #DIM 対象キャラ
 
 EXP:(対象キャラ):Ｖ経験 += 5
+
+IF TEQUIP:実行キャラ:コンドーム
+	;コンドーム装着中は膣内射精フラグ・妊娠用精液計上を行わない
+	CALL SOURCE_CALC_快Ｖ(対象キャラ, 実行キャラ, 160 * (RCVAR:対象キャラ:被精液濃縮 / 4 + 1))
+	CALL SOURCE_CALC_接触(対象キャラ, 実行キャラ, 320)
+	RETURN 0
+ENDIF
+
 EXP:(対象キャラ):精液経験 += RFLAG:フィニッシュフラグ
 RCVAR:対象キャラ:精液コマンドフラグ = 1
 
@@ -159,6 +171,25 @@ RETURN 1
 @MESSAGE_SHOOT_0(実行キャラ, 対象キャラ)
 #DIM 実行キャラ
 #DIM 対象キャラ
+IF TEQUIP:実行キャラ:コンドーム
+	PRINTFORM %CALLNAME:実行キャラ%は%CALLNAME:(対象キャラ)%の膣奥で、装着したコンドームの中に
+	SIF RFLAG:フィニッシュフラグ > 1
+		PRINT 大量の
+	PRINTL 精液を吐き出した…
+	IF 実行キャラ == MASTER
+		CALL 挿入アニメ表示(対象キャラ, "_射精")
+	ENDIF
+	;挿入状態を解除してからコンドームを外す
+	SIF MODE_存在判定_完全一致("Ｖ挿入系", 実行キャラ, 対象キャラ)
+		CALL MODE_DELETE_完全一致("Ｖ挿入系", 実行キャラ, 対象キャラ)
+	SIF MODE_存在判定_完全一致("ハーヴィンオナホＶ", 実行キャラ, 対象キャラ)
+		CALL MODE_DELETE_完全一致("ハーヴィンオナホＶ", 実行キャラ, 対象キャラ)
+	SIF MODE_存在判定_完全一致("挿入歩きＶ", 実行キャラ, 対象キャラ)
+		CALL MODE_DELETE_完全一致("挿入歩きＶ", 実行キャラ, 対象キャラ)
+	PRINTFORML %CALLNAME:実行キャラ%はペニスを引き抜き、使用したコンドームを外した。
+	TEQUIP:実行キャラ:コンドーム = 0
+	RETURN 0
+ENDIF
 ;PRINTFORM %CALLNAME:実行キャラ%は%CALLNAME:(対象キャラ)%の膣奥で
 ;以上元部分 以下加筆部分
 PRINTFORM %CALLNAME:実行キャラ%は

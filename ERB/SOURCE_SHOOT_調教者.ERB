@@ -13,6 +13,7 @@
 #DIM 選択射精場所
 #DIM 選択キャラ
 #DIM 選択番号
+#DIM 強行中出しフラグ
 VARSET 射精先キャラ, -1
 ;0では駄目なので初期化
 
@@ -93,7 +94,15 @@ IF 選択肢数 == 0
 	JUMP 射精実処理(MASTER, -1, 30)
 ELSEIF 選択肢数 == 1
 	;射精先が一択の場合
-	JUMP 射精実処理(MASTER, 射精先キャラ:(選択番号 / 100), 選択番号 % 100)
+	強行中出しフラグ = 0
+	IF 選択番号 % 100 == 0 && !TEQUIP:MASTER:コンドーム && !うふふ膣内射精許可判定(MASTER, 射精先キャラ:(選択番号 / 100))
+		強行中出しフラグ = 1
+	ENDIF
+	CALL 射精実処理(MASTER, 射精先キャラ:(選択番号 / 100), 選択番号 % 100)
+	IF 強行中出しフラグ
+		CALL うふふ軟制限違反ペナルティ(MASTER, 射精先キャラ:(選択番号 / 100), "危険日中出し不可")
+	ENDIF
+	RETURN 0
 ENDIF
 
 DRAWLINE
@@ -115,7 +124,20 @@ BINPUT
 
 SELECTCASE 選択番号
 	CASE -1
-		JUMP 射精実処理(MASTER, 射精先キャラ:選択キャラ, 選択射精場所)
+		強行中出しフラグ = 0
+		IF 選択射精場所 == 0 && !TEQUIP:MASTER:コンドーム
+			CALL うふふ軟制限確認(MASTER, 射精先キャラ:選択キャラ, "危険日中出し不可")
+			IF RESULT == 0
+				GOTO INPUT_LOOP
+			ELSEIF RESULT == 2
+				強行中出しフラグ = 1
+			ENDIF
+		ENDIF
+		CALL 射精実処理(MASTER, 射精先キャラ:選択キャラ, 選択射精場所)
+		IF 強行中出しフラグ
+			CALL うふふ軟制限違反ペナルティ(MASTER, 射精先キャラ:選択キャラ, "危険日中出し不可")
+		ENDIF
+		RETURN 0
 	CASEELSE
 		選択射精場所 = 選択番号 % 100
 		選択キャラ = 選択番号 / 100
@@ -155,6 +177,11 @@ FOR オプション番号, 0, 31
 		TRYCCALLFORM SHOOT_ABLE_{補正キー}(射精キャラ, 射精先キャラ:対象キャラカウンタ)
 			;ABLEが通ったら候補配列に突っ込んでおく
 			IF RESULT
+				;オート射精時は軟制限（無許可中出し）を自動で回避する
+				IF 補正キー == 0 && 射精キャラ == MASTER && !TEQUIP:射精キャラ:コンドーム
+					SIF !うふふ膣内射精許可判定(射精キャラ, 射精先キャラ:対象キャラカウンタ)
+						CONTINUE
+				ENDIF
 				候補配列:候補数 '= @"{補正キー}_{射精先キャラ:対象キャラカウンタ}"
 				候補数 ++
 			ENDIF
@@ -495,10 +522,15 @@ IF MODE_存在判定_プレイヤー側("Ｖ挿入系", 射精キャラ)
 	口上用キャラ番号 = DT_CELL_GET("体位モードデータベース", モードID受渡し, "対象キャラ", 1)
 	IF CFLAG:口上用キャラ番号:睡眠
 		;睡眠時はなし
+	ELSEIF TEQUIP:射精キャラ:コンドーム
+		PRINTFORML 限界を迎えた%CALLNAME:射精キャラ%が射精を予告すると、
+		PRINTFORML %CALLNAME:口上用キャラ番号%はゴムをつけている安心感からか、甘い吐息を漏らしてそのまま受け入れようとした
 	ELSE
 		PRINTFORML 限界を迎えた%CALLNAME:射精キャラ%が膣内射精を予告すると、
 		IF TCVAR:口上用キャラ番号:泥酔眠姦
 			PRINTFORML 酔いつぶれて朦朧とした%CALLNAME:口上用キャラ番号%はわけもわからないまま、ただ本能に突き動かされるように膣肉を締めつけた
+		ELSEIF TCVAR:口上用キャラ番号:言いなり || TCVAR:口上用キャラ番号:特殊言いなり
+			PRINTFORML 抵抗できない%CALLNAME:口上用キャラ番号%はただ従順に身体を預け、膣肉を震わせている
 		ELSEIF TFLAG:マッサージ_鬼灯の香使用時間 > 0 && TFLAG:マッサージ_鬼灯の香使用時間 + 20 < DAY * 1440 + TIME
 			SELECTCASE RAND:2
 			CASE 0
@@ -557,8 +589,10 @@ IF MODE_存在判定_プレイヤー側("Ｖ挿入系", 射精キャラ)
 				PRINTFORML %CALLNAME:口上用キャラ番号%は色っぽく喘ぎ、中に出しても大丈夫だから好きにして、と返事をした
 			ELSEIF PREGNANCY_SIZE(口上用キャラ番号) > 2
 				PRINTFORML %CALLNAME:口上用キャラ番号%は自分の膨らんだお腹を一瞥すると、好きにして、と諦めたように返事をした
-			ELSEIF RISKY_DAY(口上用キャラ番号) > 0 && TALENT:口上用キャラ番号:妊娠 < 1
+			ELSEIF RISKY_DAY(口上用キャラ番号) > 0 && TALENT:口上用キャラ番号:妊娠 < 1 && うふふ許可段階_取得(口上用キャラ番号) < 4 && !うふふ避妊済み判定(射精キャラ, 口上用キャラ番号)
 				PRINTFORML %CALLNAME:口上用キャラ番号%は必死に首を振って、今日は危険日だからせめて外に出して、と懇願する
+			ELSEIF RISKY_DAY(口上用キャラ番号) > 0 && TALENT:口上用キャラ番号:妊娠 < 1 && うふふ許可段階_取得(口上用キャラ番号) >= 4
+				PRINTFORML %CALLNAME:口上用キャラ番号%は危険日であることも構わず、熱っぽい瞳でそのまま中に出してと受け入れた
 			ELSEIF RISKY_DAY(口上用キャラ番号) < 0 && TALENT:口上用キャラ番号:妊娠 < 1
 				PRINTFORML %CALLNAME:口上用キャラ番号%は色っぽく喘ぎ、今日は大丈夫だから好きにして、と返事をした
 			ELSE

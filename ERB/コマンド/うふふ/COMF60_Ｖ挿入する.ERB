@@ -51,6 +51,8 @@ TSTR:ツールチップ受渡 = %LOCALS%
 #DIM 速さ初期値記録
 #DIMS 体位名
 #DIM 候補数
+#DIM 軟制限違反フラグ
+#DIM 同時軟制限違反, 10
 
 IF TFLAG:オートコマンドフラグ
 	;オートで実行する場合
@@ -195,10 +197,37 @@ ELSEIF GETBIT(FLAG:モード管理, モードビット_同時)
 							ENDIF
 						ENDIF
 					NEXT
+					VARSET 同時軟制限違反, 0
+					FOR LOCAL:1, 0, 同時モード_選択数
+						TARGET = 同時モード_選択キャラ:(LOCAL:1)
+						IF TARGET != MASTER && !MODE_存在判定_順不同("Ｖ挿入系", PLAYER, TARGET)
+							CALL うふふ軟制限確認(PLAYER, TARGET, "V挿入不可")
+							IF RESULT == 0
+								TARGET = LOCAL:10
+								GOTO 体位_LOOP_1
+							ELSEIF RESULT == 2
+								同時軟制限違反:(LOCAL:1) = 1
+							ENDIF
+							IF 同時軟制限違反:(LOCAL:1) == 0 && !MODE_存在判定_ターゲット側("ペニスバンド", PLAYER)
+								CALL うふふ軟制限確認(PLAYER, TARGET, "無避妊挿入不可")
+								IF RESULT == 0
+									TARGET = LOCAL:10
+									GOTO 体位_LOOP_1
+								ELSEIF RESULT == 2
+									同時軟制限違反:(LOCAL:1) = 2
+								ENDIF
+							ENDIF
+						ENDIF
+					NEXT
 					PRINTL 1
 					FOR LOCAL:1, 0, 同時モード_選択数
 						TARGET = 同時モード_選択キャラ:(LOCAL:1)
 						TRYCALLFORM COM60_{LOCAL}(強さ初期値記録, 速さ初期値記録)
+						IF 同時軟制限違反:(LOCAL:1) == 1
+							CALL うふふ軟制限違反ペナルティ(PLAYER, TARGET, "V挿入不可")
+						ELSEIF 同時軟制限違反:(LOCAL:1) == 2
+							CALL うふふ軟制限違反ペナルティ(PLAYER, TARGET, "無避妊挿入不可")
+						ENDIF
 					NEXT
 
 					TARGET = LOCAL:10
@@ -374,6 +403,17 @@ ELSE
 			HTML_PRINT @"<button value='920'>[最適化OFF]</button>",1
 		ENDIF
 		PRINTL
+		IF (TALENT:PLAYER:性別 & 2) && !MODE_存在判定_プレイヤー側("Ｖ挿入系", PLAYER)
+			PRINT ■コンドーム:
+			IF TEQUIP:PLAYER:コンドーム
+				HTML_PRINT @"<font color='#%カラーパレット_HTML("黄")%'><button value='930'>[装着中（クリックで外す）]</button></font>",1
+			ELSEIF ITEM:コンドーム > 0 || NOITEM
+				HTML_PRINT @"<button value='930'>[未装着（所持：{ITEM:コンドーム}／クリックで装着）]</button>",1
+			ELSE
+				HTML_PRINT @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[未装着（所持なし）]</font>",1
+			ENDIF
+			PRINTL
+		ENDIF
 	ENDIF
 ENDIF
 	PRINTBUTTONLC "[999]戻る", 999
@@ -408,11 +448,33 @@ SELECTCASE LOCAL
 					GOTO 体位_LOOP
 				ENDIF
 			ENDIF
+			軟制限違反フラグ = 0
+			IF TARGET != MASTER && !MODE_存在判定_順不同("Ｖ挿入系", PLAYER, TARGET)
+				CALL うふふ軟制限確認(PLAYER, TARGET, "V挿入不可")
+				IF RESULT == 0
+					GOTO 体位_LOOP
+				ELSEIF RESULT == 2
+					軟制限違反フラグ = 1
+				ENDIF
+				IF 軟制限違反フラグ == 0 && !MODE_存在判定_ターゲット側("ペニスバンド", PLAYER)
+					CALL うふふ軟制限確認(PLAYER, TARGET, "無避妊挿入不可")
+					IF RESULT == 0
+						GOTO 体位_LOOP
+					ELSEIF RESULT == 2
+						軟制限違反フラグ = 2
+					ENDIF
+				ENDIF
+			ENDIF
 			TRYCALLFORM COM60_{LOCAL}(強さ初期値記録, 速さ初期値記録)
 			;メッセージ用に体位の種類を保存
 			RFLAG:コマンド結果受渡し変数 = LOCAL
 			
 			CALL オート体位変更Ｖ
+			IF 軟制限違反フラグ == 1
+				CALL うふふ軟制限違反ペナルティ(PLAYER, TARGET, "V挿入不可")
+			ELSEIF 軟制限違反フラグ == 2
+				CALL うふふ軟制限違反ペナルティ(PLAYER, TARGET, "無避妊挿入不可")
+			ENDIF
 			RETURN 1
 		ENDIF
 		GOTO INPUT_LOOP
@@ -436,6 +498,17 @@ SELECTCASE LOCAL
 		GOTO 体位_LOOP
 	CASE 920
 		INVERTBIT あなた挿入最適化フラグ, 0
+		GOTO 体位_LOOP
+	CASE 930
+		IF PLAYER == MASTER && (TALENT:PLAYER:性別 & 2) && !MODE_存在判定_プレイヤー側("Ｖ挿入系", PLAYER)
+			IF TEQUIP:PLAYER:コンドーム
+				TEQUIP:PLAYER:コンドーム = 0
+			ELSEIF ITEM:コンドーム > 0 || NOITEM
+				SIF !NOITEM
+					ITEM:コンドーム -= 1
+				TEQUIP:PLAYER:コンドーム = 1
+			ENDIF
+		ENDIF
 		GOTO 体位_LOOP
 	CASE 999
 		V挿入強さ = 強さ初期値記録

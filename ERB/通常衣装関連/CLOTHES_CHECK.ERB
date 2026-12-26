@@ -1,6 +1,8 @@
 ﻿@CLOTHES_CHECK(対象キャラ)
 #DIM 対象キャラ
 #DIM 着替え済みフラグ
+#DIMS 衣装候補, 5
+#DIM 候補数
 
 着替え済みフラグ = 0
 
@@ -56,26 +58,111 @@ IF SWIMROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:�
 	着替え済みフラグ = 2
 ENDIF
 
-;風呂場では湯浴み着になる
-IF BATHROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置)
-	IF CSTR:対象キャラ:着せ替え服 != "湯浴み着"
-		TRYCCALLFORM 風呂場着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
-		CATCH
-			CALL CLOTHES_CHANGE(対象キャラ, "湯浴み着")
-			CSTR:対象キャラ:湯浴み着ポジション服名 = 湯浴み着
-		ENDCATCH
-		TCVAR:対象キャラ:入浴フラグ = 1
+;風呂場・温泉では湯浴み着になる（キヴォトス温泉・浴室で湯浴み着画像が無い場合はバスローブまたは水着）
+IF BATHROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置) || ONSENROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置)
+	IF ONSENROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置)
+		IF !GROUPMATCH(CSTR:対象キャラ:着せ替え服, "湯浴み着", "バスローブ", "水着")
+			TRYCCALLFORM 風呂場着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
+			CATCH
+				IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "湯浴み着"), "湯浴み着")
+					CALL CLOTHES_CHANGE(対象キャラ, "湯浴み着")
+					CSTR:対象キャラ:湯浴み着ポジション服名 = 湯浴み着
+				ELSE
+					VARSET 衣装候補
+					候補数 = 0
+					IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "バスローブ"), "バスローブ")
+						衣装候補:候補数 = バスローブ
+						候補数++
+					ENDIF
+					IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "水着"), "水着")
+						衣装候補:候補数 = 水着
+						候補数++
+					ENDIF
+					IF 候補数 > 0
+						LOCALS = %衣装候補:(RAND:候補数)%
+						SIF LOCALS == "バスローブ"
+							CSTR:対象キャラ:浴衣ポジション服名 = 
+						CALL CLOTHES_CHANGE(対象キャラ, LOCALS)
+					ELSEIF RAND:2 == 0
+						CSTR:対象キャラ:浴衣ポジション服名 = 
+						CALL CLOTHES_CHANGE(対象キャラ, "バスローブ")
+					ELSE
+						CALL CLOTHES_CHANGE(対象キャラ, "水着")
+					ENDIF
+				ENDIF
+			ENDCATCH
+		ENDIF
+		SIF BATHROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置)
+			TCVAR:対象キャラ:入浴フラグ = 1
+	ELSE
+		IF CSTR:対象キャラ:着せ替え服 != "湯浴み着"
+			TRYCCALLFORM 風呂場着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
+			CATCH
+				CALL CLOTHES_CHANGE(対象キャラ, "湯浴み着")
+				CSTR:対象キャラ:湯浴み着ポジション服名 = 湯浴み着
+			ENDCATCH
+			TCVAR:対象キャラ:入浴フラグ = 1
+		ENDIF
 	ENDIF
 	着替え済みフラグ = 1
 ENDIF
 
-;自室では部屋着になる
-IF CFLAG:対象キャラ:現在位置 == キャラクター部屋検索(対象キャラ) && CFLAG:対象キャラ:現在マップ種別 == 部屋検索_マップ種別
+;神社エリアでは巫女装束になる（男性は除外）
+IF SHRINEROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置) && TALENT:対象キャラ:性別 != 2
+	IF CSTR:対象キャラ:着せ替え服 != "巫女装束"
+		TRYCCALLFORM 神社着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
+		CATCH
+			CALL CLOTHES_CHANGE(対象キャラ, "巫女装束")
+		ENDCATCH
+	ENDIF
+	着替え済みフラグ = 1
+ENDIF
+
+;運動エリアでは体操着・レオタード・ヨガウェアになる（男性は除外）
+IF SPORTSROOM(CFLAG:対象キャラ:現在マップ種別, CFLAG:対象キャラ:現在位置) && TALENT:対象キャラ:性別 != 2
+	IF !GROUPMATCH(CSTR:対象キャラ:着せ替え服, "体操着", "レオタード", "ヨガウェア")
+		TRYCCALLFORM 運動着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
+		CATCH
+			VARSET 衣装候補
+			候補数 = 0
+			IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "体操着"), "体操着")
+				衣装候補:候補数 = 体操着
+				候補数++
+			ENDIF
+			IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "レオタード"), "レオタード")
+				衣装候補:候補数 = レオタード
+				候補数++
+			ENDIF
+			IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "ヨガウェア"), "ヨガウェア")
+				衣装候補:候補数 = ヨガウェア
+				候補数++
+			ENDIF
+			IF 候補数 > 0
+				CALL CLOTHES_CHANGE(対象キャラ, 衣装候補:(RAND:候補数))
+			ELSE
+				SELECTCASE RAND:3
+					CASE 0
+						CALL CLOTHES_CHANGE(対象キャラ, "体操着")
+					CASE 1
+						CALL CLOTHES_CHANGE(対象キャラ, "レオタード")
+					CASEELSE
+						CALL CLOTHES_CHANGE(対象キャラ, "ヨガウェア")
+				ENDSELECT
+			ENDIF
+		ENDCATCH
+	ENDIF
+	着替え済みフラグ = 1
+ENDIF
+
+;自室（キヴォトスでは各所属の学生寮・宿舎を含む）では部屋着になる
+IF (CFLAG:対象キャラ:現在位置 == キャラクター部屋検索(対象キャラ) && CFLAG:対象キャラ:現在マップ種別 == 部屋検索_マップ種別 && (CFLAG:対象キャラ:現在マップ種別 != 201 || BEDROOM(201, CFLAG:対象キャラ:現在位置))) || (CFLAG:対象キャラ:現在マップ種別 == 201 && 対象キャラ == MASTER && CFLAG:対象キャラ:現在位置 == 1003)
 	IF CSTR:対象キャラ:着せ替え服 != "部屋着"
 		TRYCCALLFORM 自室着替え特殊処理_%CSTR:対象キャラ:口上切り替えキー%{NO:対象キャラ}(対象キャラ)
 		CATCH
-			;部屋着が無い場合湯上がりになる
+			;部屋着が無い場合湯上がりになる（キヴォトス宿舎で浴衣/バスローブ画像も無く入浴後でもない場合は部屋着のまま）
 			IF STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "部屋着"), "部屋着")
+				CALL CLOTHES_CHANGE(対象キャラ, "部屋着")
+			ELSEIF CFLAG:対象キャラ:現在マップ種別 == 201 && !TCVAR:対象キャラ:入浴フラグ && !STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "浴衣"), "浴衣") && !STRCOUNT(GRAP_RAND(対象キャラ, "顔_", "バスローブ"), "バスローブ")
 				CALL CLOTHES_CHANGE(対象キャラ, "部屋着")
 			ELSE
 				CSTR:対象キャラ:浴衣ポジション服名 = 湯上がり
