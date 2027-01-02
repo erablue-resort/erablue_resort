@@ -11,9 +11,13 @@
 ;アビ数値４ 基礎成功率
 ;アビ数値５
 #DIM 効果順番
+#DIMS 奥義基礎前
+#DIM 基礎攻撃位置判定
+#DIM 対象段階判定
 #DIM DYNAMIC バフ倍率
 #DIM DYNAMIC バフ固定値
 #DIM DYNAMIC 持続数値
+#DIM DYNAMIC 基礎成功率
 #DIMS DYNAMIC バフ対象能力
 #DIMS DYNAMIC バフ枠
 #DIMS DYNAMIC 持続種類
@@ -25,6 +29,22 @@
 #DIMS 枠保存
 #DIMS HTML文字列
 #DIMS 計算式タイプ
+#DIMS DYNAMIC 詳細オプション文字列
+#DIMS DYNAMIC 詳細種別
+#DIMS DYNAMIC 付随先名
+#DIMS DYNAMIC 付随先_隊列設定
+#DIMS DYNAMIC 参照先設定
+#DIMS DYNAMIC 参照先_隊列設定
+#DIMS DYNAMIC 詳細_名前
+#DIMS DYNAMIC 詳細_アイコン
+#DIMS DYNAMIC 第２持続種類
+#DIM DYNAMIC 付随割合
+#DIM DYNAMIC 付随量
+#DIM DYNAMIC 累積上限値
+#DIM DYNAMIC 特殊表示値
+#DIM DYNAMIC 特殊表示設定
+#DIM DYNAMIC パッシブ付随先NO
+#DIM DYNAMIC 第２持続数値
 #DIMS 取得条件
 
 #DIM 取得条件_Lv
@@ -39,7 +59,7 @@ ELSE
 	;既存効果変更の場合、行数を見る
 	FOR LOCAL, 0, DT_ROW_LENGTH("アビエディタデータベース")
 		IF DT_CELL_GET("アビエディタデータベース", LOCAL, "id") == 変更ID
-			効果順番 = LOCAL
+			効果順番 = DT_CELL_GET("アビエディタデータベース", LOCAL, "効果順番")
 			BREAK
 		ENDIF
 	NEXT
@@ -54,6 +74,26 @@ IF 変更ID
 	バフ倍率 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値１", 1)
 	バフ固定値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値２", 1)
 	持続数値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値３", 1)
+	基礎成功率 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値４", 1)
+	詳細オプション文字列 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列５", 1)
+	SIF STRFIND(詳細オプション文字列, "特殊表示") >= 0
+		特殊表示設定 = 1
+	特殊表示値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値９", 1)
+	詳細種別 '= 詳細オプション文字列
+	詳細種別 '= REPLACE(詳細種別, "特殊表示", "")
+	詳細種別 '= REPLACE(詳細種別, "/", "")
+	付随先名 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列６", 1)
+	付随先_隊列設定 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列７", 1)
+	参照先設定 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列８", 1)
+	詳細_名前 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列９", 1)
+	詳細_アイコン '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列１０", 1)
+	第２持続種類 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列１１", 1)
+	参照先_隊列設定 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列１２", 1)
+	付随割合 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値６", 1)
+	付随量 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値７", 1)
+	累積上限値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値５", 1)
+	パッシブ付随先NO = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値５", 1)
+	第２持続数値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値１２", 1)
 	アビ段階 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ段階", 1)
 ENDIF
 IF バフ対象 == ""
@@ -144,10 +184,18 @@ IF STRFIND(バフ枠, バフ対象能力) == 0
 ELSE
 	HTML文字列 += "独自枠<br>"
 ENDIF
-IF STRFIND(オプション, "消去不可") >= 0
+IF バフ対象能力 == "テンション"
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[7] 消去不可オプション（テンションでは無効）</font><br>"
+ELSEIF STRFIND(オプション, "消去不可") >= 0
 	HTML文字列 += @"<button value='7'>[7] 消去不可オプションを消す</button>　　　現在：あり<br>"
 ELSE
 	HTML文字列 += @"<button value='7'>[7] 消去不可オプションをつける</button>　　現在：なし<br>"
+ENDIF
+HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[8] バフ成功率を設定する（バフ効果には成功率判定がないため無効）</font><br>"
+IF バフ対象能力 == "テンション"
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[9] 詳細オプションを設定する（テンションでは無効）</font><br>"
+ELSE
+	HTML文字列 += @"<button value='9'>[9] 詳細オプションを設定する</button>　　現在：%詳細種別 == "" ? "通常" # 詳細種別%<br>"
 ENDIF
 HTML文字列 += "<br>"
 HTML文字列 += "<br>"
@@ -195,7 +243,22 @@ PRINTL
 PRINTL
 SELECTCASE RESULT
 	CASE 1
-		CALL アビエディタ_対象選択(バフ対象, 効果順番)
+		;奥義基礎前判定：奥義エディタ経由の場合のみ意味を持つ（アビ側のDBには基礎攻撃行が無いため常に""になる）
+		奥義基礎前 = 
+		IF 変更ID
+			対象段階判定 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ段階", 1)
+		ELSE
+			対象段階判定 = アビ段階
+		ENDIF
+		IF DT_SELECT("アビエディタデータベース", @"アビ段階 = {対象段階判定} And アビ文字列３ = '奥義基礎攻撃'") > 0
+			基礎攻撃位置判定 = DT_CELL_GET("アビエディタデータベース", RESULT:1, "効果順番", 1)
+			IF 変更ID && DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列３", 1) == "奥義基礎攻撃"
+				奥義基礎前 = 奥義基礎攻撃
+			ELSEIF 効果順番 < 基礎攻撃位置判定
+				奥義基礎前 = 前
+			ENDIF
+		ENDIF
+		CALL アビエディタ_対象選択(バフ対象, 効果順番, 奥義基礎前)
 	CASE 2
 		枠補正フラグ = 0
 		IF STRFIND(バフ枠, バフ対象能力) >= 0
@@ -203,6 +266,29 @@ SELECTCASE RESULT
 			枠補正フラグ = 1
 		ENDIF
 		CALL アビエディタ_バフ種類選択(バフ対象能力)
+		IF バフ対象能力 == "対象指定かばう_単体" || バフ対象能力 == "対象指定かばう_全体"
+			DRAWLINE
+			PRINTL かばう相手の隊列番号を入力してください。（味方０〜３／敵１０〜１９。効果固定値に設定されます）
+			INPUT
+			バフ固定値 = RESULT
+			バフ倍率 = 0
+		ENDIF
+		IF バフ対象能力 == "変転"
+			DRAWLINE
+			PRINTL 変転先の属性を選択してください。（効果固定値に属性番号が設定されます）
+			PRINTL
+			PRINTBUTTON "[-1] 自属性", -1
+			PRINTL
+			FOR LOCAL, 0, 7
+				SETCOLOR カラーパレット(@"%属性数値文字列変換(LOCAL)%属性")
+				PRINTBUTTON @"[{LOCAL}] %属性数値文字列変換(LOCAL)%属性", LOCAL
+				PRINTL
+			NEXT
+			RESETCOLOR
+			BINPUT
+			バフ固定値 = RESULT
+			バフ倍率 = 0
+		ENDIF
 		IF RESULT > 0
 			;初期値補正
 			計算式タイプ '= アビエディタ_ＭＰ自動計算_バフ種類(バフ対象能力)
@@ -229,8 +315,9 @@ SELECTCASE RESULT
 		INPUT
 		IF RESULT < 0
 			PRINTW 負の値は指定出来ません
+		ELSE
+			バフ倍率 = RESULT
 		ENDIF
-		バフ倍率 = RESULT
 	CASE 4
 		DRAWLINE
 		PRINTFORML バフ固定値を入力してください。 現在：{バフ固定値}
@@ -238,8 +325,9 @@ SELECTCASE RESULT
 		INPUT
 		IF RESULT < 0
 			PRINTW 負の値は指定出来ません
+		ELSE
+			バフ固定値 = RESULT
 		ENDIF
-		バフ固定値 = RESULT
 	CASE 5
 		$持続LOOP
 		DRAWLINE
@@ -365,31 +453,246 @@ SELECTCASE RESULT
 		ELSE
 			オプション += "消去不可"
 		ENDIF
+	CASE 8
+		DRAWLINE
+		IF 基礎成功率 > 0
+			PRINTFORML バフ成功率を入力してください。 現在：{基礎成功率}％
+		ELSE
+			PRINTFORML バフ成功率を入力してください。 現在：100％
+		ENDIF
+		PRINTL
+		INPUT
+		IF RESULT < 1
+			PRINTW １未満の値は指定出来ません
+		ENDIF
+		IF RESULT == 100
+			基礎成功率 = 0
+		ELSE
+			基礎成功率 = RESULT
+		ENDIF
+	CASE 9
+		$詳細オプションLOOP
+		DRAWLINE
+		PRINTL 詳細オプションを設定してください。（セット種別で生成されるテンプレート関数が変わります）
+		PRINTL
+		PRINTBUTTON "[0] セット種別を変更する", 0
+		PRINTFORM 　現在：%詳細種別 == "" ? "通常" # 詳細種別%
+		PRINTL
+		IF 詳細種別 == "付随"
+			PRINTBUTTON "[1] 付随先の枠名を入力する", 1
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [1] 付随先の枠名を入力する（付随の時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：%付随先名%
+		PRINTL
+		IF 詳細種別 == "付随"
+			PRINTBUTTON "[2] 付随割合を入力する", 2
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [2] 付随割合を入力する（付随の時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：{付随割合}％
+		PRINTL
+		IF 詳細種別 == "付随"
+			PRINTBUTTON "[3] 付随量を入力する", 3
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [3] 付随量を入力する（付随の時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：{付随量}
+		PRINTL
+		IF GROUPMATCH(詳細種別, "累積_割合", "累積_固定値")
+			PRINTBUTTON "[4] 累積上限を入力する", 4
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [4] 累積上限を入力する（累積の時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：{累積上限値}
+		PRINTL
+		PRINTBUTTON "[5] 特殊表示オプションを変更する", 5
+		PRINTFORM 　現在：%特殊表示設定 ? @"{特殊表示値}" # "設定なし"%
+		PRINTL
+		PRINTBUTTON "[6] バフ名を入力する", 6
+		PRINTFORM 　現在：%詳細_名前%
+		PRINTL
+		PRINTBUTTON "[7] アイコンを入力する", 7
+		PRINTFORM 　現在：%詳細_アイコン%
+		PRINTL
+		PRINTBUTTON "[8] 第２の持続（種類）を変更する", 8
+		PRINTFORM 　現在：%第２持続種類%
+		PRINTL
+		PRINTBUTTON "[9] 第２の持続（数値）を入力する", 9
+		PRINTFORM 　現在：{第２持続数値}
+		PRINTL
+		IF 詳細種別 == "パッシブ"
+			PRINTBUTTON "[10] パッシブ付随先ＮＯを入力する", 10
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [10] パッシブ付随先ＮＯを入力する（パッシブの時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：{パッシブ付随先NO}
+		PRINTL
+		IF 詳細種別 == "付随"
+			PRINTBUTTON "[11] 付随先の隊列設定を入力する", 11
+		ELSE
+			SETCOLOR カラーパレット("グレーアウト")
+			PRINTFORM [11] 付随先の隊列設定を入力する（付随の時のみ）
+			RESETCOLOR
+		ENDIF
+		PRINTFORM 　現在：%付随先_隊列設定%
+		PRINTL
+		PRINTBUTTON "[12] 参照先設定を入力する", 12
+		PRINTFORM 　現在：%参照先設定%
+		PRINTL
+		PRINTBUTTON "[13] 参照先の隊列設定を入力する", 13
+		PRINTFORM 　現在：%参照先_隊列設定%
+		PRINTL
+		PRINTL
+		PRINTBUTTON "[999] 設定を終える", 999
+		PRINTL
+		BINPUT
+		SELECTCASE RESULT
+			CASE 0
+				SELECTCASE 詳細種別
+					CASE ""
+						詳細種別 '= "付随"
+					CASE "付随"
+						詳細種別 '= "パッシブ"
+					CASE "パッシブ"
+						詳細種別 '= "累積_割合"
+					CASE "累積_割合"
+						詳細種別 '= "累積_固定値"
+					CASEELSE
+						詳細種別 '= ""
+				ENDSELECT
+			CASE 1
+				PRINTL 付随先の枠名を入力してください（空欄で解除）。
+				INPUTS
+				付随先名 '= RESULTS
+			CASE 2
+				PRINTL 付随割合（％）を入力してください（０で未設定）。
+				INPUT
+				付随割合 = RESULT
+			CASE 3
+				PRINTL 付随量を入力してください（０で未設定）。
+				INPUT
+				付随量 = RESULT
+			CASE 4
+				PRINTL 累積上限を入力してください（０で未設定）。
+				INPUT
+				累積上限値 = RESULT
+			CASE 5
+				IF 特殊表示設定 == 0
+					特殊表示設定 = 1
+					特殊表示値 = 1
+				ELSEIF 特殊表示値 == 1
+					特殊表示値 = 0
+				ELSEIF 特殊表示値 == 0
+					特殊表示値 = -1
+				ELSE
+					特殊表示設定 = 0
+					特殊表示値 = 0
+				ENDIF
+			CASE 6
+				PRINTL バフ名を入力してください（空欄で解除）。
+				INPUTS
+				詳細_名前 '= RESULTS
+			CASE 7
+				PRINTL アイコン名を入力してください（空欄で解除）。
+				INPUTS
+				詳細_アイコン '= RESULTS
+			CASE 8
+				SELECTCASE 第２持続種類
+					CASE ""
+						第２持続種類 '= "ターン"
+					CASE "ターン"
+						第２持続種類 '= "回"
+					CASE "回"
+						第２持続種類 '= "行動"
+					CASE "行動"
+						第２持続種類 '= "被ダメ"
+					CASEELSE
+						第２持続種類 '= ""
+				ENDSELECT
+			CASE 9
+				PRINTL 第２の持続の数値を入力してください（０で未設定）。
+				INPUT
+				第２持続数値 = RESULT
+			CASE 10
+				PRINTL パッシブ付随先ＮＯを入力してください（０で行動キャラ自身）。
+				INPUT
+				パッシブ付随先NO = RESULT
+			CASE 11
+				PRINTL 付随先の隊列設定を入力してください（空欄で解除）。
+				INPUTS
+				付随先_隊列設定 '= RESULTS
+			CASE 12
+				PRINTL 参照先設定を入力してください（空欄で解除）。
+				INPUTS
+				参照先設定 '= RESULTS
+			CASE 13
+				PRINTL 参照先の隊列設定を入力してください（空欄で解除）。
+				INPUTS
+				参照先_隊列設定 '= RESULTS
+			CASE 999
+				GOTO 動作LOOP
+		ENDSELECT
+		GOTO 詳細オプションLOOP
 	CASE 998
+		基礎成功率 = 0
+		IF 第２持続種類 != "" && 第２持続種類 == 持続種類
+			PRINTW 第２の持続が主の持続と同じ種類のため、大きい方の数値に統合しました。
+			持続数値 = MAX(持続数値, 第２持続数値)
+			第２持続種類 '= ""
+			第２持続数値 = 0
+		ENDIF
 		IF STRFIND(計算式タイプ, "割合") < 0
 			バフ倍率 = 0
 		ENDIF
 		IF STRFIND(計算式タイプ, "固定値") < 0
 			バフ固定値 = 0
 		ENDIF
+		詳細オプション文字列 '= 詳細種別
+		SIF 特殊表示設定
+			詳細オプション文字列 += "/特殊表示"
 		IF 変更ID
 			;既存効果変更
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ対象", バフ対象, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値１", バフ倍率, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値２", バフ固定値, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値３", 持続数値, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値４", 基礎成功率, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列１", バフ対象能力, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列２", バフ枠, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列３", 持続種類, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列４", オプション, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列５", 詳細オプション文字列, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列６", 付随先名, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列７", 付随先_隊列設定, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列８", 参照先設定, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列９", 詳細_名前, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列１０", 詳細_アイコン, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列１１", 第２持続種類, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列１２", 参照先_隊列設定, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値６", 付随割合, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値７", 付随量, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値５", 詳細種別 == "パッシブ" ? パッシブ付随先NO # 累積上限値, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値９", 特殊表示値, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値１２", 第２持続数値, 1
 			PRINTW バフ効果を変更しました。
 		ELSE
 			;新規効果追加
 			{
 			DT_ROW_ADD 
 			"アビエディタデータベース", "効果順番", 効果順番, "アビ段階", アビ段階, "アビ効果種別", "バフ効果", "アビ対象", バフ対象, 
-			"アビ数値１", バフ倍率, "アビ数値２", バフ固定値, "アビ数値３", 持続数値,
-			"アビ文字列１", バフ対象能力, "アビ文字列２", バフ枠, "アビ文字列３", 持続種類, "アビ文字列４", オプション
+			"アビ数値１", バフ倍率, "アビ数値２", バフ固定値, "アビ数値３", 持続数値, "アビ数値４", 基礎成功率,
+			"アビ文字列１", バフ対象能力, "アビ文字列２", バフ枠, "アビ文字列３", 持続種類, "アビ文字列４", オプション, "アビ文字列５", 詳細オプション文字列, "アビ文字列６", 付随先名, "アビ文字列７", 付随先_隊列設定, "アビ文字列８", 参照先設定, "アビ文字列９", 詳細_名前, "アビ文字列１０", 詳細_アイコン, "アビ文字列１１", 第２持続種類, "アビ文字列１２", 参照先_隊列設定, "アビ数値６", 付随割合, "アビ数値７", 付随量, "アビ数値５", 詳細種別 == "パッシブ" ? パッシブ付随先NO # 累積上限値, "アビ数値９", 特殊表示値, "アビ数値１２", 第２持続数値
 			}
 			PRINTW 新しいバフ効果を追加しました。
 		ENDIF
@@ -411,8 +714,8 @@ PRINTFORML バフする能力値を選択してください。 現在：%バフ�
 DRAWLINE
 PRINTL ・基礎ステータス
 表示数 = 0
-FOR LOCAL, 6, 28
-	SIF GROUPMATCH(LOCAL, 16, 17, 20, 22, 23, 24, 25, 26, 27)
+FOR LOCAL, 6, 29
+	SIF GROUPMATCH(LOCAL, 16, 17, 22, 23, 24, 25, 26, 27)
 		CONTINUE
 	PRINTBUTTONLC @"[{LOCAL}] %ERDNAME(BATTLE_STATE, LOCAL, 2)%", LOCAL
 	表示数 ++
@@ -421,6 +724,10 @@ FOR LOCAL, 6, 28
 		表示数 = 0
 	ENDIF
 NEXT
+PRINTBUTTONLC "[29] 最大ＨＰ", 29
+PRINTBUTTONLC "[30] 最大ＭＰ", 30
+PRINTBUTTONLC "[31] ゲージ上昇効率_被ダメ時", 31
+PRINTL
 PRINTBUTTONLC @"[50] 連続攻撃率", 50
 PRINTL
 DRAWLINE
@@ -465,6 +772,8 @@ PRINTBUTTONLC "[406] カウンター", 406
 PRINTBUTTONLC "[407] ブレイクアサシン", 407
 PRINTL
 PRINTBUTTONLC "[408] 再行動", 408
+PRINTBUTTONLC "[409] 全強化", 409
+PRINTBUTTONLC "[410] 全耐性", 410
 PRINTL
 PRINTBUTTONLC "[499] その他攻撃系バフ解説", 499
 PRINTL
@@ -488,6 +797,19 @@ PRINTL
 PRINTBUTTONLC "[512] 反射", 512
 PRINTBUTTONLC "[513] ガッツ", 513
 PRINTBUTTONLC "[514] 潜伏", 514
+PRINTBUTTONLC "[515] 吸収", 515
+PRINTBUTTONLC "[516] 幻影", 516
+PRINTBUTTONLC "[517] 慧眼", 517
+PRINTBUTTONLC "[518] 変転", 518
+PRINTBUTTONLC "[519] 死の祝福", 519
+PRINTBUTTONLC "[520] 状態異常耐性", 520
+PRINTBUTTONLC "[521] 別枠被ダメージ軽減", 521
+PRINTBUTTONLC "[522] 対象指定かばう_単体", 522
+PRINTBUTTONLC "[523] 対象指定かばう_全体", 523
+PRINTBUTTONLC "[524] 特殊反応_被ダメ時", 524
+PRINTBUTTONLC "[525] 特殊反応_回避時", 525
+PRINTBUTTONLC "[526] 特殊反応_被タゲ時", 526
+PRINTBUTTONLC "[527] 特殊反応_戦闘不能時", 527
 PRINTL
 PRINTBUTTONLC "[599] ・その他防御系バフ解説", 599
 PRINTL
@@ -498,6 +820,15 @@ BINPUT
 PRINTL
 PRINTL
 SELECTCASE RESULT
+	CASE 29
+		バフ対象能力 '= ERDNAME(BATTLE_STATE, 2, 2)
+		RETURN 1
+	CASE 30
+		バフ対象能力 '= ERDNAME(BATTLE_STATE, 4, 2)
+		RETURN 1
+	CASE 31
+		バフ対象能力 '= ERDNAME(BATTLE_STATE, 96, 2)
+		RETURN 1
 	CASE IS < 50
 		;基礎ステバフ
 		バフ対象能力 '= ERDNAME(BATTLE_STATE, RESULT, 2)
@@ -557,6 +888,12 @@ SELECTCASE RESULT
 	CASE 408
 		バフ対象能力 = 再行動
 		RETURN 1
+	CASE 409
+		バフ対象能力 = 全強化
+		RETURN 1
+	CASE 410
+		バフ対象能力 = 全耐性
+		RETURN 1
 	CASE 499
 		DRAWLINE
 		PRINTL ・テンション
@@ -602,6 +939,40 @@ SELECTCASE RESULT
 		PRINTL ・再行動
 		PRINTL 　　行動終了時、更に行動出来るようになります。
 		PRINTL 　　効果固定値のみ効果を発揮します。効果固定値は１ラウンドに何回行動を追加出来るかを表します。
+		PRINTL
+		PRINTL ・吸収
+		PRINTL 　　ダメージを与えた時、与えたダメージに応じたＨＰ回復が発生します。
+		PRINTL 　　効果割合は与えたダメージに対する％、効果固定値は固定値で回復量を追加します。
+		PRINTL
+		PRINTL ・与ダメージ
+		PRINTL 　　効果の掛かったキャラが与えるダメージが上下します。
+		PRINTL 　　効果割合は与ダメージに対する％、効果固定値は固定値で補正します。
+		PRINTL 　　計算順は与ダメージ＞被ダメージ＞ダメージ補正の順です。
+		PRINTL
+		PRINTL ・被ダメージ
+		PRINTL 　　効果の掛かったキャラが受けるダメージが上下します。
+		PRINTL 　　効果割合は受けたダメージに対する％、効果固定値は固定値で補正します。
+		PRINTL 　　効果割合が１００％を超えた時、効果固定値は０に固定されます。
+		PRINTL
+		PRINTL ・連続攻撃率
+		PRINTL 　　ＤＡ率とＴＡ率が上下します。
+		PRINTL 　　効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・全強化、全耐性
+		PRINTL 　　全ての属性の攻撃威力（全強化）／耐性（全耐性）が上下します。
+		PRINTL 　　効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・ダメージ補正
+		PRINTL 　　特定のダメージ種類（通常攻撃／アビリティ／奥義／チェンバ）による与ダメージが上下します。
+		PRINTL 　　効果割合・効果固定値の両方が効果を発揮します。
+		PRINTL
+		PRINTL ・属性与ダメージ、属性被ダメージ
+		PRINTL 　　特定の属性による与ダメージ（属性与ダメージ）／被ダメージ（属性被ダメージ）が上下します。
+		PRINTL 　　効果割合・効果固定値の両方が効果を発揮します。
+		PRINTL
+		PRINTL ・特殊反応
+		PRINTL 　　特定のタイミング（被ダメ時／回避時／被タゲ時／戦闘不能時）に固有処理を発動させるためのバフです。
+		PRINTL 　　処理の内容は固有処理側で定義されます。効果割合・効果固定値ともに無意味です。
 		PRINTL
 		WAIT
 		RESTART
@@ -649,6 +1020,49 @@ SELECTCASE RESULT
 		RETURN 1
 	CASE 514
 		バフ対象能力 = 潜伏
+		RETURN 1
+	CASE 515
+		バフ対象能力 = 吸収
+		RETURN 1
+	CASE 516
+		バフ対象能力 = 幻影
+		RETURN 1
+	CASE 517
+		バフ対象能力 = 慧眼
+		RETURN 1
+	CASE 518
+		バフ対象能力 = 変転
+		RETURN 1
+	CASE 519
+		バフ対象能力 = 死の祝福
+		RETURN 1
+	CASE 520
+		PRINTL 状態異常耐性の対象デバフ名を入力してください。
+		INPUTS
+		SIF RESULTS == ""
+			RETURN 0
+		バフ対象能力 '= @"状態異常耐性_%RESULTS%"
+		RETURN 1
+	CASE 521
+		バフ対象能力 = 別枠被ダメージ軽減
+		RETURN 1
+	CASE 522
+		バフ対象能力 = 対象指定かばう_単体
+		RETURN 1
+	CASE 523
+		バフ対象能力 = 対象指定かばう_全体
+		RETURN 1
+	CASE 524
+		バフ対象能力 = 特殊反応_被ダメ時
+		RETURN 1
+	CASE 525
+		バフ対象能力 = 特殊反応_回避時
+		RETURN 1
+	CASE 526
+		バフ対象能力 = 特殊反応_被タゲ時
+		RETURN 1
+	CASE 527
+		バフ対象能力 = 特殊反応_戦闘不能時
 		RETURN 1
 	CASE 599
 		DRAWLINE
@@ -721,6 +1135,32 @@ SELECTCASE RESULT
 		PRINTL 　　味方からの行動の場合、効果を発揮しません。
 		PRINTL 　　効果割合・効果固定値ともに無意味です。
 		PRINTL
+		PRINTL ・幻影
+		PRINTL 　　攻撃を必ず回避します。
+		PRINTL 　　全体攻撃には効果を発揮せず、全体攻撃を受けた時に削除されます。
+		PRINTL 　　効果割合・効果固定値ともに無意味です。
+		PRINTL
+		PRINTL ・慧眼
+		PRINTL 　　攻撃が敵の属性に関わらず弱点をつきます。
+		PRINTL 　　効果割合・効果固定値ともに無意味です。
+		PRINTL
+		PRINTL ・変転
+		PRINTL 　　被ダメージの属性を、指定した属性に変換します。
+		PRINTL 　　効果固定値で変換先の属性を属性番号で指定します。効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・死の祝福
+		PRINTL 　　毒・灼熱・腐敗などの行動終了時ダメージを、回復に変換します。
+		PRINTL 　　効果割合・効果固定値ともに無意味です。
+		PRINTL
+		PRINTL ・対象指定かばう
+		PRINTL 　　指定した味方への攻撃をかばいます。単体は全体攻撃をかばえず、全体は全体攻撃でも指定した味方が受ける分をかばいます。
+		PRINTL 　　効果固定値でかばう相手の配置番号を指定します。（味方０～３、敵１０～１９）
+		PRINTL
+		PRINTL ・別枠被ダメージ軽減
+		PRINTL 　　被ダメージ補正後のダメージを、さらに効果割合の％だけ軽減します。
+		PRINTL 　　複数の別枠軽減が重なった場合、それぞれ乗算で適用されます。
+		PRINTL 　　効果割合のみ効果を発揮します。
+		PRINTL
 		WAIT
 		RESTART
 ENDSELECT
@@ -777,6 +1217,12 @@ RETURNF 返り文字列
 #DIMS バフ対象能力
 
 ;自動計算に使う係数と、計算式タイプを返す
+
+IF STRFIND(バフ対象能力, "状態異常耐性_") == 0
+	RFLAG:アビMP係数 = 50
+	RSTR:表示設定受け渡し = "［］"
+	RETURNF "最大100_固定値"
+ENDIF
 
 SELECTCASE バフ対象能力
 	CASE "攻撃力"
@@ -883,6 +1329,10 @@ SELECTCASE バフ対象能力
 		RFLAG:アビMP係数 = 70
 		RSTR:表示設定受け渡し = "［］_上昇"
 		RETURNF "最大100_割合_固定値"
+	CASE "ゲージ最大値"
+		RFLAG:アビMP係数 = 70
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "最大100_割合_固定値"
 	CASE "命中率"
 		RFLAG:アビMP係数 = 50
 		RSTR:表示設定受け渡し = "［］_上昇"
@@ -971,7 +1421,51 @@ SELECTCASE バフ対象能力
 		RFLAG:アビMP係数 = 100
 		RSTR:表示設定受け渡し = "［］"
 		;特殊計算式
-		RETURNF "再行動"
+		RETURNF "再行動_固定値"
+	CASE "最大ＨＰ"
+		RFLAG:アビMP係数 = 80
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "青天井_割合_固定値"
+	CASE "最大ＭＰ"
+		RFLAG:アビMP係数 = 60
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "青天井_割合_固定値"
+	CASE "敵対心"
+		RFLAG:アビMP係数 = 50
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "青天井_割合_固定値"
+	CASE "ゲージ上昇効率_被ダメ時"
+		RFLAG:アビMP係数 = 70
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "最大100_割合_固定値"
+	CASE "対象指定かばう_単体", "対象指定かばう_全体"
+		RFLAG:アビMP係数 = 60
+		RSTR:表示設定受け渡し = "［］"
+		RETURNF "持続のみ_固定値"
+	CASE "特殊反応_被ダメ時", "特殊反応_回避時", "特殊反応_被タゲ時", "特殊反応_戦闘不能時"
+		RFLAG:アビMP係数 = 100
+		RSTR:表示設定受け渡し = ""
+		RETURNF "持続のみ"
+	CASE "吸収"
+		RFLAG:アビMP係数 = 80
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "割合_固定値"
+	CASE "幻影", "慧眼", "死の祝福"
+		RFLAG:アビMP係数 = 100
+		RSTR:表示設定受け渡し = ""
+		RETURNF "持続のみ"
+	CASE "変転"
+		RFLAG:アビMP係数 = 60
+		RSTR:表示設定受け渡し = "［］"
+		RETURNF "固定値"
+	CASE "別枠被ダメージ軽減"
+		RFLAG:アビMP係数 = 100
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "最大100_割合"
+	CASE "全強化", "全耐性"
+		RFLAG:アビMP係数 = 120
+		RSTR:表示設定受け渡し = "［］_上昇"
+		RETURNF "青天井_固定値"
 	CASE "潜伏"
 		RFLAG:アビMP係数 = 100
 		RSTR:表示設定受け渡し = ""

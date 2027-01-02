@@ -11,12 +11,18 @@
 ;アビ数値４ 基礎成功率
 ;アビ数値５
 #DIM 効果順番
+#DIMS 奥義基礎前
+#DIM 基礎攻撃位置判定
+#DIM 対象段階判定
 #DIM DYNAMIC 効果倍率
 #DIM DYNAMIC 効果固定値
 #DIMS DYNAMIC 有利効果
 #DIMS DYNAMIC 効果対象
 #DIM DYNAMIC 効果成功率
 #DIMS DYNAMIC 延長・短縮対象
+#DIMS DYNAMIC 消去能力
+#DIM DYNAMIC 刻印持続
+#DIM DYNAMIC 追加数値
 #DIM アビ段階
 #DIM 変更ID
 #DIMS HTML文字列
@@ -35,7 +41,7 @@ ELSE
 	;既存効果変更の場合、行数を見る
 	FOR LOCAL, 0, DT_ROW_LENGTH("アビエディタデータベース")
 		IF DT_CELL_GET("アビエディタデータベース", LOCAL, "id") == 変更ID
-			効果順番 = LOCAL
+			効果順番 = DT_CELL_GET("アビエディタデータベース", LOCAL, "効果順番")
 			BREAK
 		ENDIF
 	NEXT
@@ -45,6 +51,9 @@ IF 変更ID
 	効果対象 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ対象", 1)
 	有利効果 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列１", 1)
 	延長・短縮対象 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列２", 1)
+	消去能力 '= DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列５", 1)
+	刻印持続 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値３", 1)
+	追加数値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値５", 1)
 	効果倍率 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値１", 1)
 	効果固定値 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値２", 1)
 	効果成功率 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ数値４", 1)
@@ -93,6 +102,10 @@ PRINTFORM %有利効果%効果を与える。
 IF 効果成功率 > 0
 	PRINTFORM 成功率{効果成功率}％。
 ENDIF
+IF 有利効果 == "チャージ加速" || 有利効果 == "賢者付与"
+	PRINTL
+	PRINTL ※この効果は敵にのみ効果があります。対象には敵を選んでください。
+ENDIF
 PRINTL
 DRAWLINE
 
@@ -114,6 +127,28 @@ IF 有利効果 == "バフ効果延長"
 	HTML文字列 += @"<button value='5'>[5] 延長する持続種別を変更する</button>　　現在：%延長・短縮対象%<br>"
 ELSEIF 有利効果 == "デバフ効果短縮"
 	HTML文字列 += @"<button value='5'>[5] 短縮する持続種別を変更する</button>　　現在：%延長・短縮対象%<br>"
+ENDIF
+IF GROUPMATCH(有利効果, "デバフ消去", "刻印追加", "フィールド効果", "交代")
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[6] 効果成功率を変更する（この効果では成功率を使用しません）</font><br>"
+ELSE
+	HTML文字列 += @"<button value='6'>[6] 効果成功率を変更する</button>　　　　　現在：" + (効果成功率 > 0 ? @"{効果成功率}％" # "100％") + "<br>"
+ENDIF
+IF 有利効果 == "バフ効果延長" || 有利効果 == "デバフ効果短縮"
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[7] 対象名・枠名を入力する（延長・短縮では[5]の持続種別を使用します）</font><br>"
+ELSEIF GROUPMATCH(有利効果, "刻印追加", "フィールド効果", "交代")
+	HTML文字列 += @"<button value='7'>[7] 対象名・枠名を入力する</button>　　　　　現在：%延長・短縮対象%<br>"
+ELSE
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[7] 対象名・枠名を入力する（刻印追加／フィールド効果／交代でのみ使用します）</font><br>"
+ENDIF
+IF GROUPMATCH(有利効果, "刻印追加", "フィールド効果")
+	HTML文字列 += @"<button value='8'>[8] 刻印持続・追加数値を入力する</button>　現在：持続{刻印持続}／追加{追加数値}<br>"
+ELSE
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[8] 刻印持続・追加数値を入力する（刻印追加／フィールド効果でのみ使用します）</font><br>"
+ENDIF
+IF GROUPMATCH(有利効果, "デバフ消去", "デバフ全て消去")
+	HTML文字列 += @"<button value='9'>[9] 消去能力を入力する</button>　　　　　　現在：%消去能力%<br>"
+ELSE
+	HTML文字列 += @"<font color='#%カラーパレット_HTML("グレーアウト")%'>[9] 消去能力を入力する（消去系の効果でのみ使用します）</font><br>"
 ENDIF
 HTML文字列 += "<br>"
 HTML文字列 += "<br>"
@@ -161,7 +196,22 @@ PRINTL
 PRINTL
 SELECTCASE RESULT
 	CASE 1
-		CALL アビエディタ_対象選択(効果対象, 効果順番)
+		;奥義基礎前判定：奥義エディタ経由の場合のみ意味を持つ（アビ側のDBには基礎攻撃行が無いため常に""になる）
+		奥義基礎前 = 
+		IF 変更ID
+			対象段階判定 = DT_CELL_GET("アビエディタデータベース", 変更ID, "アビ段階", 1)
+		ELSE
+			対象段階判定 = アビ段階
+		ENDIF
+		IF DT_SELECT("アビエディタデータベース", @"アビ段階 = {対象段階判定} And アビ文字列３ = '奥義基礎攻撃'") > 0
+			基礎攻撃位置判定 = DT_CELL_GET("アビエディタデータベース", RESULT:1, "効果順番", 1)
+			IF 変更ID && DT_CELL_GETS("アビエディタデータベース", 変更ID, "アビ文字列３", 1) == "奥義基礎攻撃"
+				奥義基礎前 = 奥義基礎攻撃
+			ELSEIF 効果順番 < 基礎攻撃位置判定
+				奥義基礎前 = 前
+			ENDIF
+		ENDIF
+		CALL アビエディタ_対象選択(効果対象, 効果順番, 奥義基礎前)
 	CASE 2
 		CALL アビエディタ_その他有利効果種類選択(有利効果)
 	CASE 3
@@ -171,8 +221,9 @@ SELECTCASE RESULT
 		INPUT
 		IF RESULT < 0
 			PRINTW 負の値は指定出来ません
+		ELSE
+			効果倍率 = RESULT
 		ENDIF
-		効果倍率 = RESULT
 	CASE 4
 		DRAWLINE
 		PRINTFORML 効果固定値を入力してください。 現在：{効果固定値}
@@ -180,8 +231,9 @@ SELECTCASE RESULT
 		INPUT
 		IF RESULT < 0
 			PRINTW 負の値は指定出来ません
+		ELSE
+			効果固定値 = RESULT
 		ENDIF
-		効果固定値 = RESULT
 	CASE 5
 		DRAWLINE
 		PRINTFORML 延長する持続種別を選択してください。 現在：%延長・短縮対象%
@@ -205,6 +257,41 @@ SELECTCASE RESULT
 			CASE 3
 				延長・短縮対象 = 被ダメ
 		ENDSELECT
+	CASE 6
+		DRAWLINE
+		IF 効果成功率 > 0
+			PRINTFORML 効果成功率を入力してください。 現在：{効果成功率}％
+		ELSE
+			PRINTFORML 効果成功率を入力してください。 現在：100％（未設定）
+		ENDIF
+		PRINTL
+		INPUT
+		IF RESULT < 0
+			PRINTW 負の値は指定出来ません
+		ELSEIF RESULT == 100
+			効果成功率 = 0
+		ELSE
+			効果成功率 = RESULT
+		ENDIF
+	CASE 7
+		PRINTL 対象名・枠名を入力してください。（刻印名／フィールド枠／延長・短縮の種別名／交代の適用範囲）
+		INPUTS
+		延長・短縮対象 '= RESULTS
+	CASE 8
+		PRINTL 持続ターンを入力してください。（刻印追加の刻印持続／フィールド効果の持続ターン。０で未設定）
+		INPUT
+		刻印持続 = RESULT
+		PRINTL 追加数値を入力してください。（刻印追加＝累積上限／フィールド効果＝０以外で強制上書き）
+		INPUT
+		追加数値 = RESULT
+	CASE 9
+		PRINTL 消去能力を入力してください。（デバフ消去／デバフ全て消去用。空欄で全体。二重引用符は使用出来ません）
+		INPUTS
+		IF STRFIND(RESULTS, UNICODE(0x22)) >= 0
+			PRINTW 二重引用符は生成ＥＲＢを壊すため使用出来ません。入力は反映されませんでした。
+		ELSE
+			消去能力 '= RESULTS
+		ENDIF
 	CASE 998
 		IF STRFIND(計算式タイプ, "割合") < 0
 			効果倍率 = 0
@@ -212,8 +299,12 @@ SELECTCASE RESULT
 		IF STRFIND(計算式タイプ, "固定値") < 0
 			効果固定値 = 0
 		ENDIF
-		IF 有利効果 != "バフ効果延長" && 有利効果 != "デバフ効果短縮"
+		IF 有利効果 != "バフ効果延長" && 有利効果 != "デバフ効果短縮" && 有利効果 != "刻印追加" && 有利効果 != "フィールド効果" && 有利効果 != "交代"
 			延長・短縮対象 = 
+		ENDIF
+		IF 有利効果 == "デバフ消去" && 効果固定値 < 1
+			PRINTW デバフ消去は効果固定値（消去数）が１以上必要です。１に設定しました。
+			効果固定値 = 1
 		ENDIF
 		IF 変更ID
 			;既存効果変更
@@ -223,14 +314,17 @@ SELECTCASE RESULT
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値４", 効果成功率, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列１", 有利効果, 1
 			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列２", 延長・短縮対象, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ文字列５", 消去能力, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値３", 刻印持続, 1
+			DT_CELL_SET "アビエディタデータベース", 変更ID, "アビ数値５", 追加数値, 1
 			PRINTW バフ効果を変更しました。
 		ELSE
 			;新規効果追加
 			{
 			DT_ROW_ADD 
 			"アビエディタデータベース", "効果順番", 効果順番, "アビ段階", アビ段階, "アビ効果種別", "その他有利効果", "アビ対象", 効果対象, 
-			"アビ数値１", 効果倍率, "アビ数値２", 効果固定値, "アビ数値４", 効果成功率,
-			"アビ文字列１", 有利効果, "アビ文字列２", 延長・短縮対象
+			"アビ数値１", 効果倍率, "アビ数値２", 効果固定値, "アビ数値３", 刻印持続, "アビ数値４", 効果成功率, "アビ数値５", 追加数値,
+			"アビ文字列１", 有利効果, "アビ文字列２", 延長・短縮対象, "アビ文字列５", 消去能力
 			}
 			PRINTW 新しい有利効果を追加しました。
 		ENDIF
@@ -260,6 +354,18 @@ PRINTBUTTONLC @"[3] バフ効果延長", 3
 PRINTL
 PRINTBUTTONLC @"[4] デバフ効果短縮", 4
 PRINTL
+PRINTBUTTONLC @"[5] 刻印追加", 5
+PRINTL
+PRINTBUTTONLC @"[6] デバフ全て消去", 6
+PRINTL
+PRINTBUTTONLC @"[7] フィールド効果", 7
+PRINTL
+PRINTBUTTONLC @"[8] 交代", 8
+PRINTL
+PRINTBUTTONLC @"[9] チャージ加速", 9
+PRINTL
+PRINTBUTTONLC @"[10] 賢者付与", 10
+PRINTL
 PRINTL
 PRINTBUTTONLC "[499] その他有利効果解説", 499
 PRINTL
@@ -280,6 +386,18 @@ SELECTCASE RESULT
 		有利効果 = バフ効果延長
 	CASE 4
 		有利効果 = デバフ効果短縮
+	CASE 5
+		有利効果 = 刻印追加
+	CASE 6
+		有利効果 = デバフ全て消去
+	CASE 7
+		有利効果 = フィールド効果
+	CASE 8
+		有利効果 = 交代
+	CASE 9
+		有利効果 = チャージ加速
+	CASE 10
+		有利効果 = 賢者付与
 	CASE 499
 		DRAWLINE
 		PRINTL ・奥義ゲージUP
@@ -305,6 +423,34 @@ SELECTCASE RESULT
 		PRINTL 　　対象に掛かっているデバフ全ての効果時間を短縮します。
 		PRINTL 　　短縮対象が異なる場合、効果を発揮しません。（持続回数デバフにターン延長を掛けても無意味、など）
 		PRINTL 　　効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・刻印追加
+		PRINTL 　　対象に刻印を追加します。
+		PRINTL 　　[7]で刻印名、[8]で刻印の持続ターンと累積上限を指定します。
+		PRINTL 　　効果固定値は一度に追加する刻印の個数を表します。効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・デバフ全て消去
+		PRINTL 　　対象のデバフを全て消去します。
+		PRINTL 　　[9]の消去能力で対象能力名を指定すると、そのデバフだけを消去します。（空欄で全て）
+		PRINTL 　　効果成功率は基礎成功確率として効果を発揮します。効果割合・効果固定値は無意味です。
+		PRINTL
+		PRINTL ・フィールド効果
+		PRINTL 　　戦闘にフィールド効果を設定します。
+		PRINTL 　　[7]でフィールド枠名、[8]で持続ターンと強制上書き（０以外で有効）を指定します。
+		PRINTL 　　効果割合・効果固定値・成功率は使用しません。
+		PRINTL
+		PRINTL ・交代
+		PRINTL 　　対象が行動終了後、サブメンバーと交代します。
+		PRINTL 　　[7]に「味方全体」と入力すると、味方全体を対象にできます。
+		PRINTL 　　効果割合・効果固定値・成功率は使用しません。
+		PRINTL
+		PRINTL ・チャージ加速
+		PRINTL 　　敵のチャージターンを進めます。敵にのみ効果があります。
+		PRINTL 　　効果固定値のみ効果を発揮します。
+		PRINTL
+		PRINTL ・賢者付与
+		PRINTL 　　敵に「賢者」を付与し、次の行動終了まで発情が蓄積しなくなります。敵にのみ効果があります。
+		PRINTL 　　効果割合・効果固定値ともに無意味です。
 		PRINTL
 		WAIT
 		RESTART
@@ -333,6 +479,30 @@ SELECTCASE 有利効果
 	CASE "デバフ効果短縮"
 		RSTR:表示設定受け渡し = "［］_期間表示"
 		RETURNF "固定値"
+	CASE "刻印追加"
+		RSTR:表示設定受け渡し = "［］"
+		RFLAG:アビMP係数 = 10
+		RETURNF "固定値"
+	CASE "デバフ全て消去"
+		RSTR:表示設定受け渡し = ""
+		RFLAG:アビMP係数 = 100
+		RETURNF ""
+	CASE "フィールド効果"
+		RSTR:表示設定受け渡し = ""
+		RFLAG:アビMP係数 = 100
+		RETURNF ""
+	CASE "交代"
+		RSTR:表示設定受け渡し = ""
+		RFLAG:アビMP係数 = 100
+		RETURNF ""
+	CASE "チャージ加速"
+		RSTR:表示設定受け渡し = "［］"
+		RFLAG:アビMP係数 = 100
+		RETURNF "固定値"
+	CASE "賢者付与"
+		RSTR:表示設定受け渡し = ""
+		RFLAG:アビMP係数 = 0
+		RETURNF ""
 ENDSELECT
 
 
